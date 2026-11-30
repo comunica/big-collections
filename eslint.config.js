@@ -25,6 +25,13 @@ export default config([
     },
   },
   {
+    files: [ 'test/**/*.bench.ts' ],
+    rules: {
+      // The rule takes the bench fixture of Vitest 5 for a test function, and its fix would rename it to it.
+      'vitest/consistent-test-it': 'off',
+    },
+  },
+  {
     ignores: [
       'dist',
     ],

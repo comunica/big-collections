@@ -5,6 +5,11 @@ export default defineConfig({
     include: [
       'test/**/*.test.ts',
     ],
+    benchmark: {
+      include: [
+        'test/**/*.bench.ts',
+      ],
+    },
     coverage: {
       enabled: true,
       provider: 'v8',

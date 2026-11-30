@@ -13,6 +13,9 @@ export interface IChunk<TKey> {
 
 /**
  * A collection that spreads its keys over chunks, to hold more keys than a single chunk can.
+ *
+ * Methods on the hot path are implemented by each subclass rather than shared here,
+ * as shared methods see several chunk types, which V8 optimizes worse.
  */
 export abstract class ChunkedCollection<TKey, TChunk extends IChunk<TKey>> {
   // The first chunk is kept apart, so collections with a single chunk are looked up without iterating.
@@ -47,17 +50,7 @@ export abstract class ChunkedCollection<TKey, TChunk extends IChunk<TKey>> {
    * @param key The key to look up.
    * @return If the key is present.
    */
-  public has(key: TKey): boolean {
-    if (this.first.has(key)) {
-      return true;
-    }
-    for (let i = 1; i < this.chunks.length; i++) {
-      if (this.chunks[i].has(key)) {
-        return true;
-      }
-    }
-    return false;
-  }
+  public abstract has(key: TKey): boolean;
 
   /**
    * Create an empty chunk. This is called from the constructor, so it may not depend on fields of subclasses.
@@ -69,19 +62,5 @@ export abstract class ChunkedCollection<TKey, TChunk extends IChunk<TKey>> {
    * @param key The key to put.
    * @return The chunk to put the key in.
    */
-  protected getChunkFor(key: TKey): TChunk {
-    const lastIndex = this.chunks.length - 1;
-    for (let i = 0; i < lastIndex; i++) {
-      if (this.chunks[i].has(key)) {
-        return this.chunks[i];
-      }
-    }
-    const last = this.chunks[lastIndex];
-    if (last.size < this.maxChunkSize || last.has(key)) {
-      return last;
-    }
-    const chunk = this.createChunk();
-    this.chunks.push(chunk);
-    return chunk;
-  }
+  protected abstract getChunkFor(key: TKey): TChunk;
 }

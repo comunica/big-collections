@@ -2,7 +2,9 @@ import { BigMap } from '../lib/BigMap';
 import { BigRecord } from '../lib/BigRecord';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection';
 
-describe.each(<[ string, (maxChunkSize?: number) => BigMap<string, number | undefined> ][]> [
+type StringMap = BigMap<string, number | undefined> | BigRecord<number | undefined>;
+
+describe.each(<[ string, (maxChunkSize?: number) => StringMap ][]> [
   [ 'BigMap', maxChunkSize => new BigMap(maxChunkSize) ],
   [ 'BigRecord', maxChunkSize => new BigRecord(maxChunkSize) ],
 ])('%s', (_, createMap) => {
@@ -33,7 +35,7 @@ describe.each(<[ string, (maxChunkSize?: number) => BigMap<string, number | unde
 
   describe('over several chunks', () => {
     const keys = [ 'a', 'b', 'c', 'd', 'e' ];
-    let map: BigMap<string, number | undefined>;
+    let map: StringMap;
 
     beforeEach(() => {
       map = createMap(2);

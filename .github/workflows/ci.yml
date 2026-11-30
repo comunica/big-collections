@@ -71,15 +71,17 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Checks out the pull request merged into its base, of which the first parent is the base to compare with.
       - name: Check out repository
         uses: actions/checkout@v7
         with:
           path: head
-      - name: Check out the base commit of the pull request
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+          fetch-depth: 2
+      - name: Check out the base
+        id: base
+        run: |
+          git -C head worktree add ../base HEAD^1
+          echo "sha=$(git -C base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 26.x
@@ -92,6 +94,8 @@ jobs:
           yarn --cwd base install --frozen-lockfile --ignore-scripts
       # Both sides run on the same runner, as runners differ in speed.
       - name: Run benchmarks of the base commit
+        # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
+        continue-on-error: true
         working-directory: base
         run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-base.json"
       - name: Run benchmarks
@@ -101,7 +105,7 @@ jobs:
         # Posted by the performance-comment workflow.
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node head/scripts/compareBenchmarks.ts benchmarks-head.json benchmarks-base.json "$HEAD_SHA" "$BASE_SHA" \

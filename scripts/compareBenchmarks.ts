@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { TestBenchmarkTask } from 'vitest';
 import type { JsonAssertionResult } from 'vitest/node';
 
@@ -6,7 +6,7 @@ import type { JsonAssertionResult } from 'vitest/node';
  * The part of a report of Vitest's JSON reporter that holds benchmark results.
  */
 export interface IBenchmarkReport {
-  testResults: { assertionResults: Pick<JsonAssertionResult, 'ancestorTitles' | 'title' | 'benchmarks'>[] }[];
+  testResults: { assertionResults: Pick<JsonAssertionResult, 'benchmarks'>[] }[];
 }
 
 /**
@@ -23,9 +23,8 @@ type BenchmarkLatency = TestBenchmarkTask['latency'];
 function getBenchmarkLatencies(report: IBenchmarkReport): Map<string, BenchmarkLatency> {
   return new Map(report.testResults
     .flatMap(file => file.assertionResults)
-    .flatMap(test => test.benchmarks
-      .flatMap(benchmark => benchmark.tasks)
-      .map(task => [ [ ...test.ancestorTitles, test.title, task.name ].join(' > '), task.latency ])));
+    .flatMap(test => test.benchmarks)
+    .flatMap(benchmark => benchmark.tasks.map(task => [ `${benchmark.name} > ${task.name}`, task.latency ])));
 }
 
 function formatRow(cells: string[]): string {
@@ -82,7 +81,10 @@ export function renderBenchmarkComparison(
 // Usage: node scripts/compareBenchmarks.ts <head report> <base report> <head sha> <base sha> <CI run URL>
 if (import.meta.main) {
   const [ headReportPath, baseReportPath, headSha, baseSha, runUrl ] = process.argv.slice(2);
-  const readReport = (path: string): IBenchmarkReport => JSON.parse(readFileSync(path, 'utf8')) as IBenchmarkReport;
+  // A report is absent when its benchmarks could not run, which marks all of them as missing.
+  const readReport = (path: string): IBenchmarkReport => existsSync(path) ?
+    JSON.parse(readFileSync(path, 'utf8')) as IBenchmarkReport :
+      { testResults: []};
   process.stdout.write(renderBenchmarkComparison(
     readReport(headReportPath),
     readReport(baseReportPath),

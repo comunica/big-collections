@@ -7,8 +7,6 @@ function createReport(latencies: Record<string, { mean: number; rme: number }>):
   return {
     testResults: [{
       assertionResults: [{
-        ancestorTitles: [ '100k keys' ],
-        title: 'set',
         benchmarks: [{
           name: '100k keys > set',
           tasks: Object.entries(latencies).map(([ name, latency ]) => <TestBenchmarkTask>{ name, latency }),

@@ -52,16 +52,17 @@ Each constructor optionally takes the number of entries after which a next chunk
 ## Performance
 
 While all entries fit in one chunk (2^24 entries, or 2^22 for `BigRecord`), each collection is about as fast as its native counterpart.
-Beyond that, lookups and inserts check the chunks one by one, so they slow down with each chunk.
+Beyond that, lookups and inserts check the chunks one by one, so sets and maps slow down with each chunk.
+Records slow down less: in the measurements below, four chunks were even faster than one.
 
 Mean time to insert all keys, then look up those and as many absent keys (`yarn run bench`),
 with the factor relative to native and the relative margin of error:
 
-| Keys | Collection                 | Native   | Big, one chunk   | Big, forced into four chunks | ±rme   |
-|------|----------------------------|----------|------------------|------------------------------|--------|
-| 1M   | `Set` / `BigSet`           | 2,105 ms | 2,006 ms (0.95×) | 4,346 ms (2.06×)             | 13–20% |
-| 1M   | `Map` / `BigMap`           | 2,084 ms | 2,155 ms (1.03×) | 4,229 ms (2.03×)             | 9–17%  |
-| 1M   | plain object / `BigRecord` | 2,117 ms | 2,532 ms (1.20×) | 2,889 ms (1.36×)             | 35–52% |
+| Keys | Collection                 | Native   | Big, one chunk   | Big, forced into four chunks | ±rme     |
+|------|----------------------------|----------|------------------|------------------------------|----------|
+| 1M   | `Set` / `BigSet`           | 2,095 ms | 2,208 ms (1.05×) | 4,452 ms (2.12×)             | 1.5–7.8% |
+| 1M   | `Map` / `BigMap`           | 2,137 ms | 2,419 ms (1.13×) | 5,502 ms (2.57×)             | 10–14%   |
+| 1M   | plain object / `BigRecord` | 3,816 ms | 3,645 ms (0.96×) | 3,393 ms (0.89×)             | 3.8–7.3% |
 
 The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
 

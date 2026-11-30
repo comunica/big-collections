@@ -1,8 +1,8 @@
-# Large Data Structures
+# Big Collections
 
-[![Build status](https://github.com/comunica/large-datastructures/workflows/CI/badge.svg)](https://github.com/comunica/large-datastructures/actions?query=workflow%3ACI)
-[![Coverage Status](https://coveralls.io/repos/github/comunica/large-datastructures/badge.svg?branch=main)](https://coveralls.io/github/comunica/large-datastructures?branch=main)
-[![npm version](https://badge.fury.io/js/large-datastructures.svg)](https://www.npmjs.com/package/large-datastructures)
+[![Build status](https://github.com/comunica/big-collections/workflows/CI/badge.svg)](https://github.com/comunica/big-collections/actions?query=workflow%3ACI)
+[![Coverage Status](https://coveralls.io/repos/github/comunica/big-collections/badge.svg?branch=main)](https://coveralls.io/github/comunica/big-collections?branch=main)
+[![npm version](https://badge.fury.io/js/big-collections.svg)](https://www.npmjs.com/package/big-collections)
 
 Sets, maps, and records that hold more entries than their native JavaScript counterparts.
 
@@ -17,11 +17,11 @@ The data structures in this package spread their entries over multiple native on
 ## Installation
 
 ```bash
-$ npm install large-datastructures
+$ npm install big-collections
 ```
 or
 ```bash
-$ yarn add large-datastructures
+$ yarn add big-collections
 ```
 
 It ships both ES modules and CommonJS.
@@ -29,7 +29,7 @@ It ships both ES modules and CommonJS.
 ## Usage
 
 ```typescript
-import { BigMap, BigRecord, BigSet } from 'large-datastructures';
+import { BigMap, BigRecord, BigSet } from 'big-collections';
 
 const set = new BigSet<string>();
 set.add('a'); // true, as 'a' was absent
@@ -53,4 +53,4 @@ Each constructor optionally takes the number of entries after which a next chunk
 
 This software is written by [Jitse De Smet](https://github.com/jitsedesmet) and [Ruben Taelman](https://www.rubensworks.net/).
 
-This code is released under the [MIT license](http://opensource.org/licenses/MIT).
+This code is released under the [MIT license](LICENSE.txt).

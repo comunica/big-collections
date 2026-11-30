@@ -17,9 +17,21 @@ export default config([
     },
   },
   {
-    files: [ 'test/**/*.ts' ],
+    files: [ 'scripts/**/*.ts', 'test/**/*.ts' ],
     rules: {
       'import/no-nodejs-modules': 'off',
+    },
+  },
+  {
+    files: [ 'scripts/**/*.ts' ],
+    rules: {
+      // Scripts run on Node's type stripping, which rejects angle-bracket assertions.
+      'ts/consistent-type-assertions': [ 'error', { assertionStyle: 'as' }],
+    },
+  },
+  {
+    files: [ 'test/**/*.ts' ],
+    rules: {
       // Lets tests read protected state through bracket access, which keeps its type unlike a cast to any.
       'ts/dot-notation': [ 'error', { allowProtectedClassPropertyAccess: true }],
     },

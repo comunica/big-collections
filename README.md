@@ -66,6 +66,8 @@ with the factor relative to native and the relative margin of error:
 
 The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
 
+CI comments on each pull request how it changes these benchmarks compared to its base.
+
 ## License
 
 This software is written by [Jitse De Smet](https://github.com/jitsedesmet) and [Ruben Taelman](https://www.rubensworks.net/).

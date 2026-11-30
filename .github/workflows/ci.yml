@@ -60,3 +60,56 @@ jobs:
         with:
           github-token: ${{ secrets.github_token }}
           parallel-finished: true
+
+  performance:
+    name: Performance comparison
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          path: head
+      - name: Check out the base commit of the pull request
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: yarn
+          cache-dependency-path: head/yarn.lock
+      # Benchmarks run on the TypeScript sources, so the build of the prepare script is skipped.
+      - name: Install dependencies
+        run: |
+          yarn --cwd head install --frozen-lockfile --ignore-scripts
+          yarn --cwd base install --frozen-lockfile --ignore-scripts
+      # Both sides run on the same runner, as runners differ in speed.
+      - name: Run benchmarks of the base commit
+        working-directory: base
+        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-base.json"
+      - name: Run benchmarks
+        working-directory: head
+        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-head.json"
+      - name: Assemble the comparison comment
+        # Posted by the performance-comment workflow, as this job
+        # receives a read-only GITHUB_TOKEN on pull requests from forks.
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -eu
+          node head/scripts/compareBenchmarks.ts benchmarks-head.json benchmarks-base.json "$HEAD_SHA" "$BASE_SHA" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
+          echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt
+          cat comparison-comment.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: performance-comparison
+          path: |
+            comparison-comment.md
+            comparison-pull-request.txt

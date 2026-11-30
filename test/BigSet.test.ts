@@ -22,12 +22,10 @@ describe('BigSet', () => {
 
   it('holds more values than a native Set', () => {
     const set = new BigSet<number>();
-    // Fill the first chunk natively, as going through the instrumented add is slow.
-    const first: Set<number> = (<any> set).first;
-    for (let value = 0; value < MAX_NATIVE_COLLECTION_SIZE; value++) {
-      first.add(value);
+    for (let value = 0; value <= MAX_NATIVE_COLLECTION_SIZE; value++) {
+      set.add(value);
     }
-    expect(set.add(MAX_NATIVE_COLLECTION_SIZE)).toBe(true);
     expect(set.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
+    expect(set.has(MAX_NATIVE_COLLECTION_SIZE)).toBe(true);
   }, 60_000);
 });

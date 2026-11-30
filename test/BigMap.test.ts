@@ -62,13 +62,10 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
 describe('BigMap', () => {
   it('holds more entries than a native Map', () => {
     const map = new BigMap<number, number>();
-    // Fill the first chunk natively, as going through the instrumented set is slow.
-    const first: Map<number, number> = (<any> map).first;
-    for (let key = 0; key < MAX_NATIVE_COLLECTION_SIZE; key++) {
-      first.set(key, key);
+    for (let key = 0; key <= MAX_NATIVE_COLLECTION_SIZE; key++) {
+      map.set(key, key);
     }
-    map.set(MAX_NATIVE_COLLECTION_SIZE, 0);
     expect(map.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
-    expect(map.get(MAX_NATIVE_COLLECTION_SIZE)).toBe(0);
+    expect(map.get(MAX_NATIVE_COLLECTION_SIZE)).toBe(MAX_NATIVE_COLLECTION_SIZE);
   }, 60_000);
 });

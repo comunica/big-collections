@@ -8,7 +8,8 @@ type Collection = ChunkedCollection<string, IChunk<string>>;
 type CollectionFactory = (maxChunkSize?: number) => [ Collection, (key: string) => void ];
 
 function getChunkSizes(collection: Collection): number[] {
-  return (<any> collection).chunks.map((chunk: IChunk<string>) => chunk.size);
+  // Bracket access reads the protected chunks while keeping their type.
+  return collection['chunks'].map(chunk => chunk.size);
 }
 
 describe.each(<{ name: string; createCollection: CollectionFactory }[]> [

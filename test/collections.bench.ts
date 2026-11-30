@@ -1,3 +1,4 @@
+import type { BenchRunOptions } from 'vitest';
 import { describe, expect, it } from 'vitest';
 import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
@@ -112,53 +113,59 @@ function benchBigRecord(maxChunkSize?: number): () => void {
   };
 }
 
-describe('100k keys', () => {
-  const iterationOptions = { beforeEach: createKeys(100_000) };
-  // Building keys before each iteration is slow, so take fewer samples than the default of 64.
-  const runOptions = { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 };
-  // Spreads the keys over four chunks, to measure the cost of looking up several chunks.
-  const quarterChunkSize = 25_000;
+/**
+ * Compare each collection with its native counterpart, both in one chunk and spread over four chunks.
+ * @param description The name of the comparison.
+ * @param keyCount The number of keys to insert.
+ * @param runOptions The number of samples and warmup iterations, which must be few as building keys is slow.
+ * @param timeout The timeout of each comparison in milliseconds.
+ */
+function describeComparisonWithNative(
+  description: string,
+  keyCount: number,
+  runOptions: BenchRunOptions,
+  timeout?: number,
+): void {
+  describe(description, () => {
+    const iterationOptions = { beforeEach: createKeys(keyCount) };
+    // Spreads the keys over four chunks, to measure the cost of looking up several chunks.
+    const quarterChunkSize = keyCount / 4;
 
-  it('set', async({ bench }) => {
-    await bench.compare(
-      bench('native Set', iterationOptions, benchNativeSet),
-      bench('BigSet', iterationOptions, benchBigSet()),
-      bench('BigSet over four chunks', iterationOptions, benchBigSet(quarterChunkSize)),
-      runOptions,
-    );
+    it('set', async({ bench }) => {
+      await bench.compare(
+        bench('native Set', iterationOptions, benchNativeSet),
+        bench('BigSet', iterationOptions, benchBigSet()),
+        bench('BigSet over four chunks', iterationOptions, benchBigSet(quarterChunkSize)),
+        runOptions,
+      );
+    }, timeout);
+
+    it('map', async({ bench }) => {
+      await bench.compare(
+        bench('native Map', iterationOptions, benchNativeMap),
+        bench('BigMap', iterationOptions, benchBigMap()),
+        bench('BigMap over four chunks', iterationOptions, benchBigMap(quarterChunkSize)),
+        runOptions,
+      );
+    }, timeout);
+
+    it('record', async({ bench }) => {
+      await bench.compare(
+        bench('plain object', iterationOptions, benchPlainObject),
+        bench('BigRecord', iterationOptions, benchBigRecord()),
+        bench('BigRecord over four chunks', iterationOptions, benchBigRecord(quarterChunkSize)),
+        runOptions,
+      );
+    }, timeout);
   });
+}
 
-  it('map', async({ bench }) => {
-    await bench.compare(
-      bench('native Map', iterationOptions, benchNativeMap),
-      bench('BigMap', iterationOptions, benchBigMap()),
-      bench('BigMap over four chunks', iterationOptions, benchBigMap(quarterChunkSize)),
-      runOptions,
-    );
-  });
+describeComparisonWithNative('100k keys', 100_000, { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 });
 
-  it('record', async({ bench }) => {
-    await bench.compare(
-      bench('plain object', iterationOptions, benchPlainObject),
-      bench('BigRecord', iterationOptions, benchBigRecord()),
-      bench('BigRecord over four chunks', iterationOptions, benchBigRecord(quarterChunkSize)),
-      runOptions,
-    );
-  });
-});
-
-// Tables of this size exceed CPU caches. As each iteration takes seconds, this only covers sets, with few samples.
-describe('1M keys', () => {
-  const iterationOptions = { beforeEach: createKeys(1_000_000) };
-  const runOptions = { iterations: 5, time: 0, warmupIterations: 1, warmupTime: 0 };
-  const quarterChunkSize = 250_000;
-
-  it('set', async({ bench }) => {
-    await bench.compare(
-      bench('native Set', iterationOptions, benchNativeSet),
-      bench('BigSet', iterationOptions, benchBigSet()),
-      bench('BigSet over four chunks', iterationOptions, benchBigSet(quarterChunkSize)),
-      runOptions,
-    );
-  }, 120_000);
-});
+// Tables of this size exceed CPU caches. As each iteration takes seconds, this takes even fewer samples.
+describeComparisonWithNative(
+  '1M keys',
+  1_000_000,
+  { iterations: 5, time: 0, warmupIterations: 1, warmupTime: 0 },
+  120_000,
+);

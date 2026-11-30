@@ -18,6 +18,9 @@ function createKeys(keyCount: number): () => void {
   return () => {
     insertKeys = createIris(keyCount, 'resource');
     lookupKeys = [ ...createIris(keyCount, 'resource'), ...createIris(keyCount, 'absent') ];
+    // Collect the garbage of earlier iterations now, so it is not collected during a measurement.
+    // This needs node's --expose-gc, which the bench script passes.
+    globalThis.gc?.();
   };
 }
 

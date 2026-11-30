@@ -1,0 +1,82 @@
+{
+  "name": "large-datastructures",
+  "version": "0.0.0",
+  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
+  "description": "Sets, maps, and records that hold more entries than their native JavaScript counterparts.",
+  "typings": "index",
+  "license": "MIT",
+  "funding": {
+    "type": "opencollective",
+    "url": "https://opencollective.com/comunica-association"
+  },
+  "homepage": "https://github.com/comunica/large-datastructures#readme",
+  "repository": "git@github.com:comunica/large-datastructures.git",
+  "bugs": {
+    "url": "https://github.com/comunica/large-datastructures/issues"
+  },
+  "keywords": [
+    "set",
+    "map",
+    "record",
+    "large",
+    "big",
+    "data structures"
+  ],
+  "main": "index.js",
+  "files": [
+    "index.d.ts",
+    "index.js",
+    "index.js.map",
+    "lib/**/*.d.ts",
+    "lib/**/*.js",
+    "lib/**/*.js.map"
+  ],
+  "scripts": {
+    "test": "jest ${1}",
+    "test-watch": "jest ${1} --watch",
+    "coveralls": "jest --coverage && cat ./coverage/lcov.info | coveralls",
+    "lint": "ESLINT_USE_FLAT_CONFIG=true eslint .",
+    "build": "tsc",
+    "validate": "npm ls",
+    "prepare": "npm run build",
+    "version": "manual-git-changelog onversion"
+  },
+  "pre-commit": [
+    "build",
+    "lint",
+    "test"
+  ],
+  "devDependencies": {
+    "@rubensworks/eslint-config": "^3.0.0",
+    "@types/jest": "^30.0.0",
+    "coveralls": "^3.0.0",
+    "eslint": "^8.56.0",
+    "jest": "^30.0.0",
+    "manual-git-changelog": "^1.0.0",
+    "pre-commit": "^2.0.0",
+    "ts-jest": "^29.0.0",
+    "typescript": "^6.0.0"
+  },
+  "jest": {
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "transformIgnorePatterns": [
+      "[/\\\\]node_modules[/\\\\].+\\.(js|jsx)$"
+    ],
+    "testRegex": "(/test/.*|(\\.|/)(test|spec))\\.ts$",
+    "moduleFileExtensions": [
+      "ts",
+      "js"
+    ],
+    "collectCoverage": true,
+    "coverageThreshold": {
+      "global": {
+        "branches": 100,
+        "functions": 100,
+        "lines": 100,
+        "statements": 100
+      }
+    }
+  }
+}

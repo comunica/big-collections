@@ -6,8 +6,8 @@ import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
 type StringMap = BigMap<string, number | undefined> | BigRecord<number | undefined>;
 
 describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }[]> [
-  { name: 'bigMap', createMap: maxChunkSize => new BigMap(maxChunkSize) },
-  { name: 'bigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize) },
+  { name: 'BigMap', createMap: maxChunkSize => new BigMap(maxChunkSize) },
+  { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize) },
 ])('$name', ({ createMap }) => {
   it('sets and gets values', () => {
     const map = createMap();
@@ -59,11 +59,11 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
   });
 });
 
-describe('bigMap', () => {
+describe('BigMap', () => {
   it('holds more entries than a native Map', () => {
     const map = new BigMap<number, number>();
     // Fill the first chunk natively, as going through the instrumented set is slow.
-    const first = (<{ first: Map<number, number> }> <unknown> map).first;
+    const first: Map<number, number> = (<any> map).first;
     for (let key = 0; key < MAX_NATIVE_COLLECTION_SIZE; key++) {
       first.set(key, key);
     }

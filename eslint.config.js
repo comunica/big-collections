@@ -27,4 +27,4 @@ export default config([
       'dist',
     ],
   },
-], { disableJest: true });
+], { enableVitest: true });

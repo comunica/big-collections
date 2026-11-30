@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BigRecord } from '../lib/BigRecord.js';
 
-describe('bigRecord', () => {
+describe('BigRecord', () => {
   it('does not inherit keys from the object prototype', () => {
     const record = new BigRecord<number>();
     expect(record.has('constructor')).toBe(false);

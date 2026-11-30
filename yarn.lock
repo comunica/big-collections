@@ -356,7 +356,7 @@
   resolved "https://registry.yarnpkg.com/@rolldown/pluginutils/-/pluginutils-1.1.1.tgz#bdb13954851dc43ef5b03992618e0ed5e03c0598"
   integrity sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==
 
-"@rubensworks/eslint-config@^3.0.0":
+"@rubensworks/eslint-config@^3.2.0":
   version "3.2.0"
   resolved "https://registry.yarnpkg.com/@rubensworks/eslint-config/-/eslint-config-3.2.0.tgz#50fc5cac3e297f70b64125e6acc5075630a83c1c"
   integrity sha512-AvvIZVre+n1OGc6NwTl34hNoqzeKq4pTqbi02Fo+imUFSK/PJvLBd6Ga7ea+3MYvgmvc1I36DIJ3tT3+CbMoKQ==

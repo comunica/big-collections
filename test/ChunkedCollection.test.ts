@@ -8,19 +8,19 @@ type Collection = ChunkedCollection<string, IChunk<string>>;
 type CollectionFactory = (maxChunkSize?: number) => [ Collection, (key: string) => void ];
 
 function getChunkSizes(collection: Collection): number[] {
-  return (<{ chunks: IChunk<string>[] }> <unknown> collection).chunks.map(chunk => chunk.size);
+  return (<any> collection).chunks.map((chunk: IChunk<string>) => chunk.size);
 }
 
 describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
-  { name: 'bigSet', createCollection: (maxChunkSize) => {
+  { name: 'BigSet', createCollection: (maxChunkSize) => {
     const set = new BigSet<string>(maxChunkSize);
     return [ set, key => set.add(key) ];
   } },
-  { name: 'bigMap', createCollection: (maxChunkSize) => {
+  { name: 'BigMap', createCollection: (maxChunkSize) => {
     const map = new BigMap<string, number>(maxChunkSize);
     return [ map, key => map.set(key, 0) ];
   } },
-  { name: 'bigRecord', createCollection: (maxChunkSize) => {
+  { name: 'BigRecord', createCollection: (maxChunkSize) => {
     const record = new BigRecord<number>(maxChunkSize);
     return [ record, key => record.set(key, 0) ];
   } },

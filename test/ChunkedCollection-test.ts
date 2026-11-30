@@ -24,6 +24,10 @@ describe.each(<[ string, CollectionFactory ][]> [
     return [ record, key => record.set(key, 0) ];
   } ],
 ])('%s', (_, createCollection) => {
+  it.each([ 0, -1, 1.5, Number.NaN ])('rejects a maximum chunk size of %s', (maxChunkSize) => {
+    expect(() => createCollection(maxChunkSize)).toThrow(RangeError);
+  });
+
   it('is empty', () => {
     const [ collection ] = createCollection();
     expect(collection.size).toBe(0);

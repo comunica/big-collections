@@ -24,6 +24,9 @@ export abstract class ChunkedCollection<TKey, TChunk extends IChunk<TKey>> {
    * @param maxChunkSize The number of keys after which a next chunk is started.
    */
   public constructor(protected readonly maxChunkSize = MAX_NATIVE_COLLECTION_SIZE) {
+    if (!Number.isInteger(maxChunkSize) || maxChunkSize < 1) {
+      throw new RangeError(`The maximum chunk size must be a positive integer, got ${maxChunkSize}`);
+    }
     this.first = this.createChunk();
     this.chunks = [ this.first ];
   }

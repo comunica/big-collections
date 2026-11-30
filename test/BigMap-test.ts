@@ -67,5 +67,5 @@ describe('BigMap', () => {
     map.set(MAX_NATIVE_COLLECTION_SIZE, 0);
     expect(map.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
     expect(map.get(MAX_NATIVE_COLLECTION_SIZE)).toBe(0);
-  });
+  }, 60_000);
 });

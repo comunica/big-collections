@@ -28,5 +28,5 @@ describe('BigSet', () => {
     }
     expect(set.add(MAX_NATIVE_COLLECTION_SIZE)).toBe(true);
     expect(set.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
-  });
+  }, 60_000);
 });

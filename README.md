@@ -49,6 +49,20 @@ record.get('a'); // 1
 
 Each constructor optionally takes the number of entries after which a next chunk is started.
 
+## Performance
+
+While all entries fit in one chunk (2^24 entries, or 2^22 for `BigRecord`), each collection is about as fast as its native counterpart.
+Beyond that, lookups and inserts check the chunks one by one, so they slow down with each chunk.
+
+Time to insert 100k keys and look up those and 100k absent keys, relative to the native counterpart
+(`yarn run bench`, Node.js 22, differences up to 10% are measurement noise):
+
+|             | One chunk | Four chunks |
+|-------------|-----------|-------------|
+| `BigSet`    | 0.89      | 1.66        |
+| `BigMap`    | 1.04      | 1.73        |
+| `BigRecord` | 1.09      | 1.26        |
+
 ## License
 
 This software is written by [Jitse De Smet](https://github.com/jitsedesmet) and [Ruben Taelman](https://www.rubensworks.net/).

@@ -23,7 +23,7 @@ export abstract class ChunkedCollection<TKey, TChunk extends IChunk<TKey>> {
   /**
    * @param maxChunkSize The number of keys after which a next chunk is started.
    */
-  protected constructor(protected readonly maxChunkSize: number) {
+  public constructor(protected readonly maxChunkSize = MAX_NATIVE_COLLECTION_SIZE) {
     this.first = this.createChunk();
     this.chunks = [ this.first ];
   }
@@ -57,14 +57,14 @@ export abstract class ChunkedCollection<TKey, TChunk extends IChunk<TKey>> {
   }
 
   /**
-   * Create an empty chunk.
+   * Create an empty chunk. This is called from the constructor, so it may not depend on fields of subclasses.
    */
   protected abstract createChunk(): TChunk;
 
   /**
-   * Get the chunk to put the given key in: the chunk that holds it, or else the last chunk if it has room.
+   * Get the chunk that holds the given key, or else the last chunk, starting a new one if that is full.
    * @param key The key to put.
-   * @return The chunk that holds the key or has room for it, which is a new chunk if all others are full.
+   * @return The chunk to put the key in.
    */
   protected getChunkFor(key: TKey): TChunk {
     const lastIndex = this.chunks.length - 1;

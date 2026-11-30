@@ -4,7 +4,7 @@ import { BigMap } from './BigMap';
 /**
  * The number of keys after which a next object is started, as V8 slows down inserting beyond about 2^23 keys.
  */
-const MAX_RECORD_CHUNK_SIZE = 2 ** 22;
+export const MAX_RECORD_CHUNK_SIZE = 2 ** 22;
 
 /**
  * A chunk that stores its entries as properties of an object, which is faster than a native Map for string keys.
@@ -12,10 +12,10 @@ const MAX_RECORD_CHUNK_SIZE = 2 ** 22;
 class RecordChunk<TValue> implements IMapChunk<string, TValue> {
   public size = 0;
   // Without a prototype, keys such as 'constructor' are absent until set.
-  private readonly entries = <Record<string, TValue | undefined>> Object.create(null);
+  private readonly entries = <Record<string, TValue>> Object.create(null);
 
   public has(key: string): boolean {
-    return this.entries[key] !== undefined;
+    return key in this.entries;
   }
 
   public get(key: string): TValue | undefined {
@@ -23,7 +23,7 @@ class RecordChunk<TValue> implements IMapChunk<string, TValue> {
   }
 
   public set(key: string, value: TValue): void {
-    if (this.entries[key] === undefined) {
+    if (!this.has(key)) {
       this.size++;
     }
     this.entries[key] = value;
@@ -33,7 +33,6 @@ class RecordChunk<TValue> implements IMapChunk<string, TValue> {
 /**
  * A map from strings to values without the size limits of a plain object,
  * as it spreads its entries over multiple objects.
- * Values may not be undefined, as undefined marks absent keys.
  */
 export class BigRecord<TValue> extends BigMap<string, TValue> {
   /**

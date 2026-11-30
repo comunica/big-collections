@@ -45,8 +45,6 @@ record.set('a', 1);
 record.get('a'); // 1
 ```
 
-Values of a `BigMap` or `BigRecord` may not be `undefined`, as `undefined` marks absent keys.
-
 Each constructor optionally takes the number of entries after which a next chunk is started.
 
 ## License

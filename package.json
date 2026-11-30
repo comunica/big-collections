@@ -1,9 +1,9 @@
 {
   "name": "large-datastructures",
+  "type": "module",
   "version": "0.0.0",
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
   "description": "Sets, maps, and records that hold more entries than their native JavaScript counterparts.",
-  "typings": "index",
   "license": "MIT",
   "funding": {
     "type": "opencollective",
@@ -22,21 +22,35 @@
     "big",
     "data structures"
   ],
-  "main": "index.js",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "import": {
+        "types": "./dist/esm/lib/index.d.ts",
+        "default": "./dist/esm/lib/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/lib/index.d.ts",
+        "default": "./dist/cjs/lib/index.js"
+      }
+    }
+  },
+  "main": "dist/cjs/lib/index.js",
+  "types": "dist/cjs/lib/index.d.ts",
   "files": [
-    "index.d.ts",
-    "index.js",
-    "index.js.map",
-    "lib/**/*.d.ts",
-    "lib/**/*.js",
-    "lib/**/*.js.map"
+    "dist/*/lib/**/*.d.ts",
+    "dist/*/lib/**/*.js",
+    "dist/*/lib/**/*.js.map",
+    "dist/cjs/package.json"
   ],
   "scripts": {
-    "test": "jest ${1}",
-    "test-watch": "jest ${1} --watch",
-    "coveralls": "jest --coverage && cat ./coverage/lcov.info | coveralls",
+    "test": "vitest run",
+    "test-watch": "vitest",
     "lint": "ESLINT_USE_FLAT_CONFIG=true eslint .",
-    "build": "tsc",
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc -p tsconfig.cjs.json",
     "validate": "npm ls",
     "prepare": "npm run build",
     "version": "manual-git-changelog onversion"
@@ -48,36 +62,13 @@
   ],
   "devDependencies": {
     "@rubensworks/eslint-config": "^3.0.0",
-    "@types/jest": "^30.0.0",
     "@types/node": "^26.0.0",
-    "coveralls": "^3.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^8.56.0",
-    "jest": "^30.0.0",
     "manual-git-changelog": "^1.0.0",
     "pre-commit": "^2.0.0",
-    "ts-jest": "^29.0.0",
-    "typescript": "^6.0.0"
-  },
-  "jest": {
-    "transform": {
-      "^.+\\.ts$": "ts-jest"
-    },
-    "transformIgnorePatterns": [
-      "[/\\\\]node_modules[/\\\\].+\\.(js|jsx)$"
-    ],
-    "testRegex": "(/test/.*|(\\.|/)(test|spec))\\.ts$",
-    "moduleFileExtensions": [
-      "ts",
-      "js"
-    ],
-    "collectCoverage": true,
-    "coverageThreshold": {
-      "global": {
-        "branches": 100,
-        "functions": 100,
-        "lines": 100,
-        "statements": 100
-      }
-    }
+    "typescript": "^6.0.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
   }
 }

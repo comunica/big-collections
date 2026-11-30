@@ -1,29 +1,30 @@
-import { BigMap } from '../lib/BigMap';
-import { BigRecord } from '../lib/BigRecord';
-import { BigSet } from '../lib/BigSet';
-import type { ChunkedCollection, IChunk } from '../lib/ChunkedCollection';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { BigMap } from '../lib/BigMap.js';
+import { BigRecord } from '../lib/BigRecord.js';
+import { BigSet } from '../lib/BigSet.js';
+import type { ChunkedCollection, IChunk } from '../lib/ChunkedCollection.js';
 
 type Collection = ChunkedCollection<string, IChunk<string>>;
 type CollectionFactory = (maxChunkSize?: number) => [ Collection, (key: string) => void ];
 
 function getChunkSizes(collection: Collection): number[] {
-  return (<any> collection).chunks.map((chunk: IChunk<string>) => chunk.size);
+  return (<{ chunks: IChunk<string>[] }> <unknown> collection).chunks.map(chunk => chunk.size);
 }
 
-describe.each(<[ string, CollectionFactory ][]> [
-  [ 'BigSet', (maxChunkSize) => {
+describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
+  { name: 'bigSet', createCollection: (maxChunkSize) => {
     const set = new BigSet<string>(maxChunkSize);
     return [ set, key => set.add(key) ];
-  } ],
-  [ 'BigMap', (maxChunkSize) => {
+  } },
+  { name: 'bigMap', createCollection: (maxChunkSize) => {
     const map = new BigMap<string, number>(maxChunkSize);
     return [ map, key => map.set(key, 0) ];
-  } ],
-  [ 'BigRecord', (maxChunkSize) => {
+  } },
+  { name: 'bigRecord', createCollection: (maxChunkSize) => {
     const record = new BigRecord<number>(maxChunkSize);
     return [ record, key => record.set(key, 0) ];
-  } ],
-])('%s', (_, createCollection) => {
+  } },
+])('$name', ({ createCollection }) => {
   it.each([ 0, -1, 1.5, Number.NaN ])('rejects a maximum chunk size of %s', (maxChunkSize) => {
     expect(() => createCollection(maxChunkSize)).toThrow(RangeError);
   });

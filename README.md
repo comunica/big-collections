@@ -24,6 +24,8 @@ or
 $ yarn add large-datastructures
 ```
 
+It ships both ES modules and CommonJS.
+
 ## Usage
 
 ```typescript

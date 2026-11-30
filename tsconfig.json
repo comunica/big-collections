@@ -1,27 +1,23 @@
 {
-  "compileOnSave": true,
   "compilerOptions": {
-    "target": "es6",
+    "target": "es2022",
     "lib": [
-      "es6"
+      "es2022"
     ],
-    "module": "commonjs",
-    "types": ["node", "jest"],
+    "rootDir": ".",
+    "module": "NodeNext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
     "strict": true,
-    "noImplicitAny": true,
+    "noImplicitOverride": true,
     "declaration": true,
-    "importHelpers": false,
     "inlineSources": true,
-    "preserveConstEnums": true,
+    "outDir": "dist/esm",
     "removeComments": false,
     "sourceMap": true
   },
   "include": [
-    "index.ts",
-    "lib/**/*"
-  ],
-  "exclude": [
-    "**/node_modules",
-    "**/test/*"
+    "lib/**/*.ts",
+    "test/**/*.ts"
   ]
 }

@@ -1,4 +1,4 @@
-import { ChunkedCollection } from './ChunkedCollection';
+import { ChunkedCollection } from './ChunkedCollection.js';
 
 /**
  * A set without the limit of 2^24 values of a native Set, as it spreads its values over multiple native Sets.

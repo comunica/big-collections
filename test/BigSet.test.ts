@@ -1,7 +1,8 @@
-import { BigSet } from '../lib/BigSet';
-import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection';
+import { describe, expect, it } from 'vitest';
+import { BigSet } from '../lib/BigSet.js';
+import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
 
-describe('BigSet', () => {
+describe('bigSet', () => {
   it('adds only absent values', () => {
     const set = new BigSet<string>();
     expect(set.add('a')).toBe(true);
@@ -22,7 +23,7 @@ describe('BigSet', () => {
   it('holds more values than a native Set', () => {
     const set = new BigSet<number>();
     // Fill the first chunk natively, as going through the instrumented add is slow.
-    const first: Set<number> = (<any> set).first;
+    const first = (<{ first: Set<number> }> <unknown> set).first;
     for (let value = 0; value < MAX_NATIVE_COLLECTION_SIZE; value++) {
       first.add(value);
     }

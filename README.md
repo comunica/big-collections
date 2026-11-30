@@ -54,15 +54,14 @@ Each constructor optionally takes the number of entries after which a next chunk
 While all entries fit in one chunk (2^24 entries, or 2^22 for `BigRecord`), each collection is about as fast as its native counterpart.
 Beyond that, lookups and inserts check the chunks one by one, so they slow down with each chunk.
 
-Mean time to insert all keys, then look up those and as many absent keys
-(`yarn run bench`, Node.js 22, measurement noise up to 15%):
+Mean time to insert all keys, then look up those and as many absent keys (`yarn run bench`), with the factor relative to native:
 
-| Keys | Collection                 | Native   | Big, one chunk | Big, forced into four chunks |
-|------|----------------------------|----------|----------------|------------------------------|
-| 100k | `Set` / `BigSet`           | 96 ms    | 86 ms          | 160 ms                       |
-| 100k | `Map` / `BigMap`           | 105 ms   | 109 ms         | 181 ms                       |
-| 100k | plain object / `BigRecord` | 122 ms   | 133 ms         | 153 ms                       |
-| 1M   | `Set` / `BigSet`           | 1,724 ms | 1,686 ms       | 3,807 ms                     |
+| Keys | Collection                 | Native   | Big, one chunk   | Big, forced into four chunks |
+|------|----------------------------|----------|------------------|------------------------------|
+| 100k | `Set` / `BigSet`           | 151 ms   | 150 ms (0.99×)   | 225 ms (1.49×)               |
+| 100k | `Map` / `BigMap`           | 145 ms   | 146 ms (1.01×)   | 228 ms (1.57×)               |
+| 100k | plain object / `BigRecord` | 185 ms   | 203 ms (1.09×)   | 207 ms (1.12×)               |
+| 1M   | `Set` / `BigSet`           | 2,206 ms | 2,443 ms (1.11×) | 4,434 ms (2.01×)             |
 
 The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
 

@@ -65,6 +65,9 @@ jobs:
     name: Performance comparison
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    concurrency:
+      group: performance-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
@@ -95,14 +98,12 @@ jobs:
         working-directory: head
         run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-head.json"
       - name: Assemble the comparison comment
-        # Posted by the performance-comment workflow, as this job
-        # receives a read-only GITHUB_TOKEN on pull requests from forks.
+        # Posted by the performance-comment workflow.
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          set -eu
           node head/scripts/compareBenchmarks.ts benchmarks-head.json benchmarks-base.json "$HEAD_SHA" "$BASE_SHA" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
           echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt

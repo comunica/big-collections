@@ -1,25 +1,12 @@
 import { readFileSync } from 'node:fs';
+import type { TestBenchmarkTask } from 'vitest';
+import type { JsonAssertionResult } from 'vitest/node';
 
 /**
- * The latency statistics of a benchmark, in milliseconds.
- */
-export interface IBenchmarkLatency {
-  mean: number;
-  // The relative margin of error of the mean, in percent.
-  rme: number;
-}
-
-/**
- * The subset of a report of Vitest's JSON reporter that holds benchmark results.
+ * The part of a report of Vitest's JSON reporter that holds benchmark results.
  */
 export interface IBenchmarkReport {
-  testResults: {
-    assertionResults: {
-      ancestorTitles: string[];
-      title: string;
-      benchmarks?: { tasks: { name: string; latency: IBenchmarkLatency }[] }[];
-    }[];
-  }[];
+  testResults: { assertionResults: Pick<JsonAssertionResult, 'ancestorTitles' | 'title' | 'benchmarks'>[] }[];
 }
 
 /**
@@ -31,15 +18,12 @@ export interface IComparisonContext {
   runUrl: string;
 }
 
-/**
- * Collect the latencies of all benchmarks in a report.
- * @param report A report of Vitest's JSON reporter.
- * @return The latencies by benchmark name, prefixed with the names of its suites and test.
- */
-export function getBenchmarkLatencies(report: IBenchmarkReport): Map<string, IBenchmarkLatency> {
+type BenchmarkLatency = TestBenchmarkTask['latency'];
+
+function getBenchmarkLatencies(report: IBenchmarkReport): Map<string, BenchmarkLatency> {
   return new Map(report.testResults
     .flatMap(file => file.assertionResults)
-    .flatMap(test => (test.benchmarks ?? [])
+    .flatMap(test => test.benchmarks
       .flatMap(benchmark => benchmark.tasks)
       .map(task => [ [ ...test.ancestorTitles, test.title, task.name ].join(' > '), task.latency ])));
 }
@@ -48,7 +32,7 @@ function formatRow(cells: string[]): string {
   return `| ${cells.join(' | ')} |`;
 }
 
-function formatLatency(latency: IBenchmarkLatency | undefined): string {
+function formatLatency(latency: BenchmarkLatency | undefined): string {
   return latency ?
     `\`${latency.mean.toFixed(1)}\` ms ±${latency.rme.toFixed(1)}%` :
     'missing';
@@ -84,7 +68,7 @@ export function renderBenchmarkComparison(
     '# Benchmark results',
     '',
     'Mean time per iteration and its relative margin of error. A ratio below 1 means this pull request is faster.',
-    'Native collections do not depend on this repository, so their ratios show the noise between both runs.',
+    'Benchmarks of code that this pull request leaves unchanged show the noise between both runs.',
     '',
     formatRow([ 'Benchmark', `Current: ${context.headSha}`, `Base: ${context.baseSha}`, 'Ratio' ]),
     '|-|-|-|-|',

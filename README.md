@@ -1,0 +1,73 @@
+# Big Collections
+
+[![Build status](https://github.com/comunica/big-collections/workflows/CI/badge.svg)](https://github.com/comunica/big-collections/actions?query=workflow%3ACI)
+[![Coverage Status](https://coveralls.io/repos/github/comunica/big-collections/badge.svg?branch=main)](https://coveralls.io/github/comunica/big-collections?branch=main)
+[![npm version](https://badge.fury.io/js/big-collections.svg)](https://www.npmjs.com/package/big-collections)
+
+Sets, maps, and records that hold more entries than their native JavaScript counterparts.
+
+In V8 (Node.js, Chrome), a native `Set` or `Map` throws once it exceeds 2^24 entries,
+and inserting into a plain object slows to a halt beyond about 2^23 keys.
+The data structures in this package spread their entries over multiple native ones instead:
+
+* `BigSet`: a set of values, backed by native `Set`s.
+* `BigMap`: a map from keys to values, backed by native `Map`s.
+* `BigRecord`: a map from string keys to values, backed by plain objects, which is faster than `BigMap` for string keys.
+
+## Installation
+
+```bash
+$ npm install big-collections
+```
+or
+```bash
+$ yarn add big-collections
+```
+
+It ships both ES modules and CommonJS.
+
+## Usage
+
+```typescript
+import { BigMap, BigRecord, BigSet } from 'big-collections';
+
+const set = new BigSet<string>();
+set.add('a'); // true, as 'a' was absent
+set.add('a'); // false
+set.has('a'); // true
+set.size; // 1
+
+const map = new BigMap<number, string>();
+map.set(1, 'a');
+map.get(1); // 'a'
+map.has(2); // false
+
+const record = new BigRecord<number>();
+record.set('a', 1);
+record.get('a'); // 1
+```
+
+Each constructor optionally takes the number of entries after which a next chunk is started.
+
+## Performance
+
+While all entries fit in one chunk (2^24 entries, or 2^22 for `BigRecord`), each collection is about as fast as its native counterpart.
+Beyond that, lookups and inserts check the chunks one by one, so sets and maps slow down with each chunk.
+Records slow down less: in the measurements below, four chunks were even faster than one.
+
+Mean time to insert all keys, then look up those and as many absent keys (`yarn run bench`),
+with the factor relative to native and the relative margin of error:
+
+| Keys | Collection                 | Native   | Big, one chunk   | Big, forced into four chunks | ±rme     |
+|------|----------------------------|----------|------------------|------------------------------|----------|
+| 1M   | `Set` / `BigSet`           | 2,095 ms | 2,208 ms (1.05×) | 4,452 ms (2.12×)             | 1.5–7.8% |
+| 1M   | `Map` / `BigMap`           | 2,137 ms | 2,419 ms (1.13×) | 5,502 ms (2.57×)             | 10–14%   |
+| 1M   | plain object / `BigRecord` | 3,816 ms | 3,645 ms (0.96×) | 3,393 ms (0.89×)             | 3.8–7.3% |
+
+The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
+
+## License
+
+This software is written by [Jitse De Smet](https://github.com/jitsedesmet) and [Ruben Taelman](https://www.rubensworks.net/).
+
+This code is released under the [MIT license](LICENSE.txt).

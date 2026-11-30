@@ -1,8 +1,8 @@
-# Large Data Structures
+# Big Collections
 
-[![Build status](https://github.com/comunica/large-datastructures/workflows/CI/badge.svg)](https://github.com/comunica/large-datastructures/actions?query=workflow%3ACI)
-[![Coverage Status](https://coveralls.io/repos/github/comunica/large-datastructures/badge.svg?branch=main)](https://coveralls.io/github/comunica/large-datastructures?branch=main)
-[![npm version](https://badge.fury.io/js/large-datastructures.svg)](https://www.npmjs.com/package/large-datastructures)
+[![Build status](https://github.com/comunica/big-collections/workflows/CI/badge.svg)](https://github.com/comunica/big-collections/actions?query=workflow%3ACI)
+[![Coverage Status](https://coveralls.io/repos/github/comunica/big-collections/badge.svg?branch=main)](https://coveralls.io/github/comunica/big-collections?branch=main)
+[![npm version](https://badge.fury.io/js/big-collections.svg)](https://www.npmjs.com/package/big-collections)
 
 Sets, maps, and records that hold more entries than their native JavaScript counterparts.
 
@@ -17,11 +17,11 @@ The data structures in this package spread their entries over multiple native on
 ## Installation
 
 ```bash
-$ npm install large-datastructures
+$ npm install big-collections
 ```
 or
 ```bash
-$ yarn add large-datastructures
+$ yarn add big-collections
 ```
 
 It ships both ES modules and CommonJS.
@@ -29,7 +29,7 @@ It ships both ES modules and CommonJS.
 ## Usage
 
 ```typescript
-import { BigMap, BigRecord, BigSet } from 'large-datastructures';
+import { BigMap, BigRecord, BigSet } from 'big-collections';
 
 const set = new BigSet<string>();
 set.add('a'); // true, as 'a' was absent
@@ -49,8 +49,24 @@ record.get('a'); // 1
 
 Each constructor optionally takes the number of entries after which a next chunk is started.
 
+## Performance
+
+While all entries fit in one chunk (2^24 entries, or 2^22 for `BigRecord`), each collection is about as fast as its native counterpart.
+Beyond that, lookups and inserts check the chunks one by one, so they slow down with each chunk.
+
+Mean time to insert all keys, then look up those and as many absent keys (`yarn run bench`),
+with the factor relative to native and the relative margin of error:
+
+| Keys | Collection                 | Native   | Big, one chunk   | Big, forced into four chunks | ±rme   |
+|------|----------------------------|----------|------------------|------------------------------|--------|
+| 1M   | `Set` / `BigSet`           | 2,105 ms | 2,006 ms (0.95×) | 4,346 ms (2.06×)             | 13–20% |
+| 1M   | `Map` / `BigMap`           | 2,084 ms | 2,155 ms (1.03×) | 4,229 ms (2.03×)             | 9–17%  |
+| 1M   | plain object / `BigRecord` | 2,117 ms | 2,532 ms (1.20×) | 2,889 ms (1.36×)             | 35–52% |
+
+The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
+
 ## License
 
 This software is written by [Jitse De Smet](https://github.com/jitsedesmet) and [Ruben Taelman](https://www.rubensworks.net/).
 
-This code is released under the [MIT license](http://opensource.org/licenses/MIT).
+This code is released under the [MIT license](LICENSE.txt).

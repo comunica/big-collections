@@ -23,15 +23,7 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, Set<TValue>> {
   // Warning: duplicated in {@link BigMap.has} and {@link BigRecord.has} for performance reasons.
   // Duplications should stay in tune!
   public has(key: TValue): boolean {
-    if (this.first.has(key)) {
-      return true;
-    }
-    for (let i = 1; i < this.chunks.length; i++) {
-      if (this.chunks[i].has(key)) {
-        return true;
-      }
-    }
-    return false;
+    return this.chunks.some(chunk => chunk.has(key));
   }
 
   protected createChunk(): Set<TValue> {

@@ -65,6 +65,8 @@ jobs:
     name: Performance comparison
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # Four runs of the benchmarks take about 13 minutes.
+    timeout-minutes: 30
     concurrency:
       group: performance-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -92,14 +94,16 @@ jobs:
         run: |
           yarn --cwd head install --frozen-lockfile --ignore-scripts
           yarn --cwd base install --frozen-lockfile --ignore-scripts
-      # Alternates between both sides on the same runner, as runners differ in speed and their speed drifts.
+      # Runs both sides on the same runner, as runners differ in speed,
+      # in a balanced order, so steady drift in its speed affects both sides alike.
       - name: Run benchmarks
         run: |
-          bench() { yarn --cwd "$1" run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks/$1/$2.json"; }
-          for run in 1 2; do
+          run=0
+          for side in base head head base; do
+            run=$((run + 1))
             # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
-            bench base "$run" || true
-            bench head "$run"
+            yarn --cwd "$side" run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks/$side/$run.json" \
+              || [ "$side" = base ]
           done
       - name: Assemble the comparison comment
         # Posted by the performance-comment workflow.

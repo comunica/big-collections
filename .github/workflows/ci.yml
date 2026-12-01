@@ -92,15 +92,15 @@ jobs:
         run: |
           yarn --cwd head install --frozen-lockfile --ignore-scripts
           yarn --cwd base install --frozen-lockfile --ignore-scripts
-      # Both sides run on the same runner, as runners differ in speed.
-      - name: Run benchmarks of the base commit
-        # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
-        continue-on-error: true
-        working-directory: base
-        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-base.json"
+      # Alternates between both sides on the same runner, as runners differ in speed and their speed drifts.
       - name: Run benchmarks
-        working-directory: head
-        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-head.json"
+        run: |
+          bench() { yarn --cwd "$1" run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks/$1/$2.json"; }
+          for run in 1 2; do
+            # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
+            bench base "$run" || true
+            bench head "$run"
+          done
       - name: Assemble the comparison comment
         # Posted by the performance-comment workflow.
         env:
@@ -108,7 +108,7 @@ jobs:
           BASE_SHA: ${{ steps.base.outputs.sha }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          node head/scripts/compareBenchmarks.ts benchmarks-head.json benchmarks-base.json "$HEAD_SHA" "$BASE_SHA" \
+          node head/scripts/compareBenchmarks.ts benchmarks/head benchmarks/base "$HEAD_SHA" "$BASE_SHA" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
           echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt
           cat comparison-comment.md >> "$GITHUB_STEP_SUMMARY"

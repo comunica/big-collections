@@ -4,8 +4,9 @@ import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
 import { BigSet } from '../lib/BigSet.js';
 
-// Each benchmark inserts all keys, then looks up all keys and as many absent keys,
+// Each benchmark inserts all keys, then looks up all keys and as many absent keys, possibly for several rounds,
 // asserting the number of keys found so the lookups cannot be optimized away.
+// The name of each native counterpart starts with 'native ', which the CI comparison normalizes to.
 // Keys are built anew before each iteration, as V8 caches the hash of a string in the string itself:
 // reused keys would skip hashing on every lookup after the first, unlike the keys consumers build.
 let insertKeys: string[] = [];
@@ -15,10 +16,11 @@ function createIris(count: number, path: string): string[] {
   return Array.from({ length: count }, (_, index) => `http://example.org/${path}/${index}`);
 }
 
-function createKeys(keyCount: number): () => void {
+function createKeys(keyCount: number, lookupRounds: number): () => void {
   return () => {
     insertKeys = createIris(keyCount, 'resource');
-    lookupKeys = [ ...createIris(keyCount, 'resource'), ...createIris(keyCount, 'absent') ];
+    const roundKeys = [ ...createIris(keyCount, 'resource'), ...createIris(keyCount, 'absent') ];
+    lookupKeys = Array.from({ length: lookupRounds }, () => roundKeys).flat();
     // Collect the garbage of earlier iterations now, so it is not collected during a measurement.
     // This needs node's --expose-gc, which the bench script passes.
     globalThis.gc?.();
@@ -37,7 +39,7 @@ function benchNativeSet(): void {
       found++;
     }
   }
-  expect(found).toBe(insertKeys.length);
+  expect(found).toBe(lookupKeys.length / 2);
 }
 
 function benchBigSet(maxChunkSize?: number): () => void {
@@ -52,7 +54,7 @@ function benchBigSet(maxChunkSize?: number): () => void {
         found++;
       }
     }
-    expect(found).toBe(insertKeys.length);
+    expect(found).toBe(lookupKeys.length / 2);
   };
 }
 
@@ -67,7 +69,7 @@ function benchNativeMap(): void {
       found++;
     }
   }
-  expect(found).toBe(insertKeys.length);
+  expect(found).toBe(lookupKeys.length / 2);
 }
 
 function benchBigMap(maxChunkSize?: number): () => void {
@@ -82,7 +84,7 @@ function benchBigMap(maxChunkSize?: number): () => void {
         found++;
       }
     }
-    expect(found).toBe(insertKeys.length);
+    expect(found).toBe(lookupKeys.length / 2);
   };
 }
 
@@ -97,7 +99,7 @@ function benchPlainObject(): void {
       found++;
     }
   }
-  expect(found).toBe(insertKeys.length);
+  expect(found).toBe(lookupKeys.length / 2);
 }
 
 function benchBigRecord(maxChunkSize?: number): () => void {
@@ -112,7 +114,7 @@ function benchBigRecord(maxChunkSize?: number): () => void {
         found++;
       }
     }
-    expect(found).toBe(insertKeys.length);
+    expect(found).toBe(lookupKeys.length / 2);
   };
 }
 
@@ -120,17 +122,19 @@ function benchBigRecord(maxChunkSize?: number): () => void {
  * Compare each collection with its native counterpart, both in one chunk and spread over four chunks.
  * @param description The name of the comparison.
  * @param keyCount The number of keys to insert.
+ * @param lookupRounds The number of times to look up all keys and as many absent keys.
  * @param runOptions The number of samples and warmup iterations, which must be few as building keys is slow.
  * @param timeout The timeout of each comparison in milliseconds.
  */
 function describeComparisonWithNative(
   description: string,
   keyCount: number,
+  lookupRounds: number,
   runOptions: BenchRunOptions,
   timeout?: number,
 ): void {
   describe(description, () => {
-    const iterationOptions = { beforeEach: createKeys(keyCount) };
+    const iterationOptions = { beforeEach: createKeys(keyCount, lookupRounds) };
     // Spreads the keys over four chunks, to measure the cost of looking up several chunks.
     const quarterChunkSize = keyCount / 4;
 
@@ -154,7 +158,7 @@ function describeComparisonWithNative(
 
     it('record', async({ bench }) => {
       await bench.compare(
-        bench('plain object', iterationOptions, benchPlainObject),
+        bench('native object', iterationOptions, benchPlainObject),
         bench('BigRecord', iterationOptions, benchBigRecord()),
         bench('BigRecord over four chunks', iterationOptions, benchBigRecord(quarterChunkSize)),
         runOptions,
@@ -163,12 +167,21 @@ function describeComparisonWithNative(
   });
 }
 
-describeComparisonWithNative('100k keys', 100_000, { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 });
+// Lookups of the same keys after the first round skip hashing, so the methods of the collections dominate the time.
+describeComparisonWithNative(
+  '1k keys, looked up 100 times',
+  1_000,
+  100,
+  { iterations: 64, time: 0, warmupIterations: 16, warmupTime: 0 },
+);
+
+describeComparisonWithNative('100k keys', 100_000, 1, { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 });
 
 // Tables of this size exceed CPU caches. As each iteration takes seconds, this takes even fewer samples.
 describeComparisonWithNative(
   '1M keys',
   1_000_000,
+  1,
   { iterations: 5, time: 0, warmupIterations: 1, warmupTime: 0 },
   120_000,
 );

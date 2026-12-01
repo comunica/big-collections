@@ -17,6 +17,14 @@ export default config([
     },
   },
   {
+    files: [ 'scripts/**/*.ts' ],
+    rules: {
+      'import/no-nodejs-modules': 'off',
+      // Scripts run on Node's type stripping, which rejects angle-bracket assertions.
+      'ts/consistent-type-assertions': [ 'error', { assertionStyle: 'as' }],
+    },
+  },
+  {
     files: [ 'test/**/*.ts' ],
     rules: {
       'import/no-nodejs-modules': 'off',

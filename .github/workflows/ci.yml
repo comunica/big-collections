@@ -60,3 +60,61 @@ jobs:
         with:
           github-token: ${{ secrets.github_token }}
           parallel-finished: true
+
+  performance:
+    name: Performance comparison
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: performance-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      # Checks out the pull request merged into its base, of which the first parent is the base to compare with.
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          path: head
+          fetch-depth: 2
+      - name: Check out the base
+        id: base
+        run: |
+          git -C head worktree add ../base HEAD^1
+          echo "sha=$(git -C base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: yarn
+          cache-dependency-path: head/yarn.lock
+      # Benchmarks run on the TypeScript sources, so the build of the prepare script is skipped.
+      - name: Install dependencies
+        run: |
+          yarn --cwd head install --frozen-lockfile --ignore-scripts
+          yarn --cwd base install --frozen-lockfile --ignore-scripts
+      # Both sides run on the same runner, as runners differ in speed.
+      - name: Run benchmarks of the base commit
+        # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
+        continue-on-error: true
+        working-directory: base
+        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-base.json"
+      - name: Run benchmarks
+        working-directory: head
+        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-head.json"
+      - name: Assemble the comparison comment
+        # Posted by the performance-comment workflow.
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node head/scripts/compareBenchmarks.ts benchmarks-head.json benchmarks-base.json "$HEAD_SHA" "$BASE_SHA" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
+          echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt
+          cat comparison-comment.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: performance-comparison
+          path: |
+            comparison-comment.md
+            comparison-pull-request.txt

@@ -3,38 +3,53 @@ import { describe, expect, it } from 'vitest';
 import type { IBenchmarkReport } from '../scripts/compareBenchmarks.js';
 import { renderBenchmarkComparison } from '../scripts/compareBenchmarks.js';
 
-function createReport(latencies: Record<string, { mean: number; rme: number }>): IBenchmarkReport {
+function createReport(means: Record<string, number>, nativeBenchmark?: string): IBenchmarkReport {
   return {
     testResults: [{
       assertionResults: [{
+        meta: { nativeBenchmark },
         benchmarks: [{
-          name: '100k keys > set',
-          tasks: Object.entries(latencies).map(([ name, latency ]) => <TestBenchmarkTask>{ name, latency }),
+          name: '1k keys > set',
+          tasks: Object.entries(means).map(([ name, mean ]) => <TestBenchmarkTask>{ name, latency: { mean, rme: 1 }}),
         }],
       }],
     }],
   };
 }
 
+const context = { headSha: 'head', baseSha: 'base', runUrl: 'https://example.org/run' };
+
 describe('renderBenchmarkComparison', () => {
-  it('compares benchmarks on both sides, and marks those missing on either side', () => {
-    const head = createReport({ BigSet: { mean: 150, rme: 2.04 }, 'new set': { mean: 1, rme: 1 }});
-    const base = createReport({ BigSet: { mean: 100, rme: 3 }, 'removed set': { mean: 1, rme: 1 }});
-    const context = { headSha: 'head', baseSha: 'base', runUrl: 'https://example.org/run' };
-    expect(renderBenchmarkComparison(head, base, context)).toBe(`<!-- performance-comparison -->
+  it('compares the fastest runs of both sides, and their average relative to the native benchmark', () => {
+    const headReports = [
+      createReport({ 'native Set': 20, BigSet: 60, 'new set': 1 }, 'native Set'),
+      createReport({ 'native Set': 10, BigSet: 50, 'new set': 2 }, 'native Set'),
+    ];
+    const baseReports = [ createReport({ 'native Set': 5, BigSet: 10, 'removed set': 1 }, 'native Set') ];
+    expect(renderBenchmarkComparison(headReports, baseReports, context)).toBe(`<!-- performance-comparison -->
 
 # Benchmark results
 
-Mean time per iteration and its relative margin of error. A ratio below 1 means this pull request is faster.
-Benchmarks of code that this pull request leaves unchanged show the noise between both runs.
+Times are the mean per iteration and its relative margin of error, of the fastest of alternating runs per side.
 
-| Benchmark | Current: head | Base: base | Ratio |
-|-|-|-|-|
-| \`100k keys > set > BigSet\` | \`150.0\` ms ±2.0% | \`100.0\` ms ±3.0% | \`1.50\` |
-| \`100k keys > set > new set\` | \`1.0\` ms ±1.0% | missing | n/a |
-| \`100k keys > set > removed set\` | missing | \`1.0\` ms ±1.0% | n/a |
+- Ratio: the time of this pull request divided by that of the base. Below 1 means this pull request is faster.
+- Ratio relative to native: the same, after dividing each time by that of the native counterpart
+  (such as \`native Set\` for \`BigSet\`) in the same run, averaged over the runs.
+  This cancels out changes in the speed of the runner between runs.
+
+| Benchmark | Current: head | Base: base | Ratio | Ratio relative to native |
+| - | - | - | - | - |
+| \`1k keys > set > native Set\` | \`10.0\` ms ±1.0% | \`5.0\` ms ±1.0% | \`2.00\` |  |
+| \`1k keys > set > BigSet\` | \`50.0\` ms ±1.0% | \`10.0\` ms ±1.0% | \`5.00\` | \`2.00\` |
+| \`1k keys > set > new set\` | \`1.0\` ms ±1.0% | missing |  |  |
+| \`1k keys > set > removed set\` | missing | \`1.0\` ms ±1.0% |  |  |
 
 Measured by [this CI run](https://example.org/run).
 `);
+  });
+
+  it('throws if a native benchmark did not run', () => {
+    expect(() => renderBenchmarkComparison([ createReport({ BigSet: 1 }, 'native Set') ], [], context))
+      .toThrow('The native benchmark native Set of 1k keys > set did not run');
   });
 });

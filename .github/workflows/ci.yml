@@ -65,6 +65,8 @@ jobs:
     name: Performance comparison
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # Four runs of the benchmarks take about 13 minutes.
+    timeout-minutes: 30
     concurrency:
       group: performance-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -92,15 +94,17 @@ jobs:
         run: |
           yarn --cwd head install --frozen-lockfile --ignore-scripts
           yarn --cwd base install --frozen-lockfile --ignore-scripts
-      # Both sides run on the same runner, as runners differ in speed.
-      - name: Run benchmarks of the base commit
-        # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
-        continue-on-error: true
-        working-directory: base
-        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-base.json"
+      # Runs both sides on the same runner, as runners differ in speed,
+      # in a balanced order, so steady drift in its speed affects both sides alike.
       - name: Run benchmarks
-        working-directory: head
-        run: yarn run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks-head.json"
+        run: |
+          run=0
+          for side in base head head base; do
+            run=$((run + 1))
+            # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
+            yarn --cwd "$side" run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks/$side/$run.json" \
+              || [ "$side" = base ]
+          done
       - name: Assemble the comparison comment
         # Posted by the performance-comment workflow.
         env:
@@ -108,7 +112,7 @@ jobs:
           BASE_SHA: ${{ steps.base.outputs.sha }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          node head/scripts/compareBenchmarks.ts benchmarks-head.json benchmarks-base.json "$HEAD_SHA" "$BASE_SHA" \
+          node head/scripts/compareBenchmarks.ts benchmarks/head benchmarks/base "$HEAD_SHA" "$BASE_SHA" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
           echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt
           cat comparison-comment.md >> "$GITHUB_STEP_SUMMARY"

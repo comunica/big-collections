@@ -12,7 +12,7 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, Set<TValue>> {
   public add(value: TValue): boolean {
     const chunk = this.getChunkFor(value);
     const sizeBefore = chunk.size;
-    // A full chunk is only returned if it holds the value.
+    // The chunk to put a value in is only full if it already holds that value.
     if (sizeBefore >= this.maxChunkSize) {
       return false;
     }

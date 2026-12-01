@@ -6,7 +6,6 @@ import { BigSet } from '../lib/BigSet.js';
 
 // Each benchmark inserts all keys, then looks up all keys and as many absent keys, possibly for several rounds,
 // asserting the number of keys found so the lookups cannot be optimized away.
-// The name of each native counterpart starts with 'native ', which the CI comparison normalizes to.
 // Keys are built anew before each iteration, as V8 caches the hash of a string in the string itself:
 // reused keys would skip hashing on every lookup after the first, unlike the keys consumers build.
 let insertKeys: string[] = [];
@@ -120,45 +119,52 @@ function benchBigRecord(maxChunkSize?: number): () => void {
 
 /**
  * Compare each collection with its native counterpart, both in one chunk and spread over four chunks.
+ * The native counterpart is the reference benchmark of each test, which the CI comparison normalizes to.
  * @param description The name of the comparison.
  * @param keyCount The number of keys to insert.
- * @param lookupRounds The number of times to look up all keys and as many absent keys.
  * @param runOptions The number of samples and warmup iterations, which must be few as building keys is slow.
- * @param timeout The timeout of each comparison in milliseconds.
+ * @param options Optional settings of the comparison.
+ * @param options.lookupRounds The number of rounds that look up all keys and as many absent keys.
+ * @param options.timeout The timeout of each comparison in milliseconds.
  */
 function describeComparisonWithNative(
   description: string,
   keyCount: number,
-  lookupRounds: number,
   runOptions: BenchRunOptions,
-  timeout?: number,
+  { lookupRounds = 1, timeout }: { lookupRounds?: number; timeout?: number } = {},
 ): void {
   describe(description, () => {
     const iterationOptions = { beforeEach: createKeys(keyCount, lookupRounds) };
     // Spreads the keys over four chunks, to measure the cost of looking up several chunks.
     const quarterChunkSize = keyCount / 4;
 
-    it('set', async({ bench }) => {
+    it('set', async({ bench, task }) => {
+      const native = bench('native Set', iterationOptions, benchNativeSet);
+      task.meta.referenceBenchmark = native.name;
       await bench.compare(
-        bench('native Set', iterationOptions, benchNativeSet),
+        native,
         bench('BigSet', iterationOptions, benchBigSet()),
         bench('BigSet over four chunks', iterationOptions, benchBigSet(quarterChunkSize)),
         runOptions,
       );
     }, timeout);
 
-    it('map', async({ bench }) => {
+    it('map', async({ bench, task }) => {
+      const native = bench('native Map', iterationOptions, benchNativeMap);
+      task.meta.referenceBenchmark = native.name;
       await bench.compare(
-        bench('native Map', iterationOptions, benchNativeMap),
+        native,
         bench('BigMap', iterationOptions, benchBigMap()),
         bench('BigMap over four chunks', iterationOptions, benchBigMap(quarterChunkSize)),
         runOptions,
       );
     }, timeout);
 
-    it('record', async({ bench }) => {
+    it('record', async({ bench, task }) => {
+      const native = bench('plain object', iterationOptions, benchPlainObject);
+      task.meta.referenceBenchmark = native.name;
       await bench.compare(
-        bench('native object', iterationOptions, benchPlainObject),
+        native,
         bench('BigRecord', iterationOptions, benchBigRecord()),
         bench('BigRecord over four chunks', iterationOptions, benchBigRecord(quarterChunkSize)),
         runOptions,
@@ -171,17 +177,16 @@ function describeComparisonWithNative(
 describeComparisonWithNative(
   '1k keys, looked up 100 times',
   1_000,
-  100,
   { iterations: 64, time: 0, warmupIterations: 16, warmupTime: 0 },
+  { lookupRounds: 100 },
 );
 
-describeComparisonWithNative('100k keys', 100_000, 1, { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 });
+describeComparisonWithNative('100k keys', 100_000, { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 });
 
 // Tables of this size exceed CPU caches. As each iteration takes seconds, this takes even fewer samples.
 describeComparisonWithNative(
   '1M keys',
   1_000_000,
-  1,
   { iterations: 5, time: 0, warmupIterations: 1, warmupTime: 0 },
-  120_000,
+  { timeout: 120_000 },
 );

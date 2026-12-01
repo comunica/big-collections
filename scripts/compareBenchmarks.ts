@@ -3,16 +3,19 @@ import { join } from 'node:path';
 import type { TestBenchmarkTask } from 'vitest';
 import type { JsonAssertionResult } from 'vitest/node';
 
-/**
- * The prefix of the name of a benchmark that the other benchmarks of its comparison are normalized to.
- */
-export const REFERENCE_BENCHMARK_PREFIX = 'native ';
+declare module 'vitest' {
+  // eslint-disable-next-line ts/naming-convention -- Augments the interface of Vitest.
+  interface TaskMeta {
+    // The name of the benchmark of this test, such as a native counterpart, that its other benchmarks are compared to.
+    referenceBenchmark?: string;
+  }
+}
 
 /**
  * The part of a report of Vitest's JSON reporter that holds benchmark results.
  */
 export interface IBenchmarkReport {
-  testResults: { assertionResults: Pick<JsonAssertionResult, 'benchmarks'>[] }[];
+  testResults: { assertionResults: Pick<JsonAssertionResult, 'meta' | 'benchmarks'>[] }[];
 }
 
 /**
@@ -24,44 +27,59 @@ export interface IComparisonContext {
   runUrl: string;
 }
 
-interface IBenchmarkResult {
-  latency: TestBenchmarkTask['latency'];
-  // The mean relative to that of the reference benchmark of the same comparison and run, if there is one.
-  relativeMean: number | undefined;
+type BenchmarkLatency = TestBenchmarkTask['latency'];
+
+interface IBenchmarkRuns {
+  latencies: BenchmarkLatency[];
+  // The means relative to that of the reference benchmark in the same run, if the test has one.
+  relativeMeans: number[];
 }
 
-function getBenchmarkResults(report: IBenchmarkReport): [string, IBenchmarkResult][] {
-  return report.testResults
-    .flatMap(file => file.assertionResults)
-    .flatMap(test => test.benchmarks)
-    .flatMap((benchmark) => {
-      const reference = benchmark.tasks.find(task => task.name.startsWith(REFERENCE_BENCHMARK_PREFIX));
-      return benchmark.tasks.map((task): [string, IBenchmarkResult] => [ `${benchmark.name} > ${task.name}`, {
-        latency: task.latency,
-        relativeMean: reference && task !== reference ? task.latency.mean / reference.latency.mean : undefined,
-      }]);
-    });
-}
-
-function getFastestBenchmarkResults(reports: IBenchmarkReport[]): Map<string, IBenchmarkResult> {
-  const fastest = new Map<string, IBenchmarkResult>();
-  for (const [ name, result ] of reports.flatMap(getBenchmarkResults)) {
-    const current = fastest.get(name);
-    if (!current || result.latency.mean < current.latency.mean) {
-      fastest.set(name, result);
+function addBenchmarkRuns(runsByName: Map<string, IBenchmarkRuns>, report: IBenchmarkReport): void {
+  for (const test of report.testResults.flatMap(file => file.assertionResults)) {
+    for (const benchmark of test.benchmarks) {
+      const referenceName = test.meta.referenceBenchmark;
+      const reference = benchmark.tasks.find(task => task.name === referenceName);
+      if (referenceName !== undefined && !reference) {
+        throw new Error(`The reference benchmark ${referenceName} of ${benchmark.name} did not run`);
+      }
+      for (const task of benchmark.tasks) {
+        const name = `${benchmark.name} > ${task.name}`;
+        const runs = runsByName.get(name) ?? { latencies: [], relativeMeans: []};
+        runs.latencies.push(task.latency);
+        if (reference && task !== reference) {
+          runs.relativeMeans.push(task.latency.mean / reference.latency.mean);
+        }
+        runsByName.set(name, runs);
+      }
     }
   }
-  return fastest;
+}
+
+function getRunsByName(reports: IBenchmarkReport[]): Map<string, IBenchmarkRuns> {
+  const runsByName = new Map<string, IBenchmarkRuns>();
+  for (const report of reports) {
+    addBenchmarkRuns(runsByName, report);
+  }
+  return runsByName;
+}
+
+function getFastest(runs: IBenchmarkRuns | undefined): BenchmarkLatency | undefined {
+  return runs?.latencies.reduce((fastest, latency) => latency.mean < fastest.mean ? latency : fastest);
+}
+
+function getAverageRelativeMean(runs: IBenchmarkRuns | undefined): number | undefined {
+  return runs && runs.relativeMeans.length > 0 ?
+    runs.relativeMeans.reduce((sum, mean) => sum + mean) / runs.relativeMeans.length :
+    undefined;
 }
 
 function formatRow(cells: string[]): string {
   return `| ${cells.join(' | ')} |`;
 }
 
-function formatResult(result: IBenchmarkResult | undefined): string {
-  return result ?
-    `\`${result.latency.mean.toFixed(1)}\` ms ±${result.latency.rme.toFixed(1)}%` :
-    'missing';
+function formatLatency(latency: BenchmarkLatency | undefined): string {
+  return latency ? `\`${latency.mean.toFixed(1)}\` ms ±${latency.rme.toFixed(1)}%` : 'missing';
 }
 
 function formatRatio(head: number | undefined, base: number | undefined): string {
@@ -80,17 +98,18 @@ export function renderBenchmarkComparison(
   baseReports: IBenchmarkReport[],
   context: IComparisonContext,
 ): string {
-  const headResults = getFastestBenchmarkResults(headReports);
-  const baseResults = getFastestBenchmarkResults(baseReports);
-  const rows = [ ...new Set([ ...headResults.keys(), ...baseResults.keys() ]) ].map((name) => {
-    const head = headResults.get(name);
-    const base = baseResults.get(name);
+  const headRuns = getRunsByName(headReports);
+  const baseRuns = getRunsByName(baseReports);
+  const header = [ 'Benchmark', `Current: ${context.headSha}`, `Base: ${context.baseSha}`, 'Ratio', 'Ratio to reference' ];
+  const rows = [ ...new Set([ ...headRuns.keys(), ...baseRuns.keys() ]) ].map((name) => {
+    const headFastest = getFastest(headRuns.get(name));
+    const baseFastest = getFastest(baseRuns.get(name));
     return formatRow([
       `\`${name}\``,
-      formatResult(head),
-      formatResult(base),
-      formatRatio(head?.latency.mean, base?.latency.mean),
-      formatRatio(head?.relativeMean, base?.relativeMean),
+      formatLatency(headFastest),
+      formatLatency(baseFastest),
+      formatRatio(headFastest?.mean, baseFastest?.mean),
+      formatRatio(getAverageRelativeMean(headRuns.get(name)), getAverageRelativeMean(baseRuns.get(name))),
     ]);
   });
   return [
@@ -98,12 +117,12 @@ export function renderBenchmarkComparison(
     '',
     '# Benchmark results',
     '',
-    'Mean time per iteration and its relative margin of error, of the fastest of several alternating runs per side.',
-    'A ratio below 1 means this pull request is faster. The ratio to native divides the ratio by that of the native',
-    'counterpart in the same runs, which cancels most changes in the speed of the runner.',
+    'Mean time per iteration and its relative margin of error, of the fastest of alternating runs per side.',
+    'A ratio below 1 means this pull request is faster. The ratio to reference compares the times relative to',
+    'the reference benchmark of their test in the same run, averaged over the runs, which cancels drift between runs.',
     '',
-    formatRow([ 'Benchmark', `Current: ${context.headSha}`, `Base: ${context.baseSha}`, 'Ratio', 'Ratio to native' ]),
-    '|-|-|-|-|-|',
+    formatRow(header),
+    formatRow(header.map(() => '-')),
     ...rows,
     '',
     `Measured by [this CI run](${context.runUrl}).`,
@@ -111,8 +130,7 @@ export function renderBenchmarkComparison(
   ].join('\n');
 }
 
-// Usage: node scripts/compareBenchmarks.ts <head reports directory> <base reports directory> <head sha> <base sha> \
-//   <CI run URL>
+// Usage: node scripts/compareBenchmarks.ts <head reports dir> <base reports dir> <head sha> <base sha> <run URL>
 if (import.meta.main) {
   const [ headDirectory, baseDirectory, headSha, baseSha, runUrl ] = process.argv.slice(2);
   // A directory lacks the reports of runs that could not run, which marks their benchmarks as missing.

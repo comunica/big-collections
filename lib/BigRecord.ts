@@ -1,5 +1,5 @@
-import type { IKeyValueChunk } from './ChunkedCollection.js';
-import { ChunkedKeyValueCollection } from './ChunkedCollection.js';
+import type { IKeyValueChunk } from './ChunkedKeyValueCollection.js';
+import { ChunkedKeyValueCollection } from './ChunkedKeyValueCollection.js';
 
 /**
  * The number of keys after which a next object is started, as V8 slows down inserting beyond about 2^23 keys.

@@ -10,19 +10,23 @@ import { BigSet } from '../lib/BigSet.js';
 // reused keys would skip hashing on every lookup after the first, unlike the keys consumers build.
 let insertKeys: string[] = [];
 let lookupKeys: string[] = [];
+let lookupRounds = 1;
 
 function createIris(count: number, path: string): string[] {
   return Array.from({ length: count }, (_, index) => `http://example.org/${path}/${index}`);
 }
 
-function createKeys(keyCount: number, lookupRounds: number): () => void {
+function createKeys(keyCount: number, rounds: number, collectGarbage: boolean): () => void {
   return () => {
     insertKeys = createIris(keyCount, 'resource');
-    const roundKeys = [ ...createIris(keyCount, 'resource'), ...createIris(keyCount, 'absent') ];
-    lookupKeys = Array.from({ length: lookupRounds }, () => roundKeys).flat();
+    lookupKeys = [ ...createIris(keyCount, 'resource'), ...createIris(keyCount, 'absent') ];
+    lookupRounds = rounds;
     // Collect the garbage of earlier iterations now, so it is not collected during a measurement.
     // This needs node's --expose-gc, which the bench script passes.
-    globalThis.gc?.();
+    // As a forced collection also discards the optimized code of the collections, short iterations skip it.
+    if (collectGarbage) {
+      globalThis.gc?.();
+    }
   };
 }
 
@@ -33,12 +37,14 @@ function benchNativeSet(): void {
     set.add(key);
   }
   let found = 0;
-  for (const key of lookupKeys) {
-    if (set.has(key)) {
-      found++;
+  for (let round = 0; round < lookupRounds; round++) {
+    for (const key of lookupKeys) {
+      if (set.has(key)) {
+        found++;
+      }
     }
   }
-  expect(found).toBe(lookupKeys.length / 2);
+  expect(found).toBe(insertKeys.length * lookupRounds);
 }
 
 function benchBigSet(maxChunkSize?: number): () => void {
@@ -48,12 +54,14 @@ function benchBigSet(maxChunkSize?: number): () => void {
       set.add(key);
     }
     let found = 0;
-    for (const key of lookupKeys) {
-      if (set.has(key)) {
-        found++;
+    for (let round = 0; round < lookupRounds; round++) {
+      for (const key of lookupKeys) {
+        if (set.has(key)) {
+          found++;
+        }
       }
     }
-    expect(found).toBe(lookupKeys.length / 2);
+    expect(found).toBe(insertKeys.length * lookupRounds);
   };
 }
 
@@ -63,12 +71,14 @@ function benchNativeMap(): void {
     map.set(key, index);
   }
   let found = 0;
-  for (const key of lookupKeys) {
-    if (map.get(key) !== undefined) {
-      found++;
+  for (let round = 0; round < lookupRounds; round++) {
+    for (const key of lookupKeys) {
+      if (map.get(key) !== undefined) {
+        found++;
+      }
     }
   }
-  expect(found).toBe(lookupKeys.length / 2);
+  expect(found).toBe(insertKeys.length * lookupRounds);
 }
 
 function benchBigMap(maxChunkSize?: number): () => void {
@@ -78,12 +88,14 @@ function benchBigMap(maxChunkSize?: number): () => void {
       map.set(key, index);
     }
     let found = 0;
-    for (const key of lookupKeys) {
-      if (map.get(key) !== undefined) {
-        found++;
+    for (let round = 0; round < lookupRounds; round++) {
+      for (const key of lookupKeys) {
+        if (map.get(key) !== undefined) {
+          found++;
+        }
       }
     }
-    expect(found).toBe(lookupKeys.length / 2);
+    expect(found).toBe(insertKeys.length * lookupRounds);
   };
 }
 
@@ -93,12 +105,14 @@ function benchPlainObject(): void {
     record[key] = index;
   }
   let found = 0;
-  for (const key of lookupKeys) {
-    if (record[key] !== undefined) {
-      found++;
+  for (let round = 0; round < lookupRounds; round++) {
+    for (const key of lookupKeys) {
+      if (record[key] !== undefined) {
+        found++;
+      }
     }
   }
-  expect(found).toBe(lookupKeys.length / 2);
+  expect(found).toBe(insertKeys.length * lookupRounds);
 }
 
 function benchBigRecord(maxChunkSize?: number): () => void {
@@ -108,14 +122,40 @@ function benchBigRecord(maxChunkSize?: number): () => void {
       record.set(key, index);
     }
     let found = 0;
-    for (const key of lookupKeys) {
-      if (record.get(key) !== undefined) {
-        found++;
+    for (let round = 0; round < lookupRounds; round++) {
+      for (const key of lookupKeys) {
+        if (record.get(key) !== undefined) {
+          found++;
+        }
       }
     }
-    expect(found).toBe(lookupKeys.length / 2);
+    expect(found).toBe(insertKeys.length * lookupRounds);
   };
 }
+
+/**
+ * Use every collection type, in one chunk and in several, as programs that use several types make code
+ * shared between the types see several kinds of chunks, which V8 optimizes worse than code that sees one.
+ */
+function useAllCollectionTypes(): void {
+  const keys = createIris(1_000, 'warmup');
+  for (const maxChunkSize of [ undefined, 100 ]) {
+    const set = new BigSet<string>(maxChunkSize);
+    const map = new BigMap<string, number>(maxChunkSize);
+    const record = new BigRecord<number>(maxChunkSize);
+    for (const [ index, key ] of keys.entries()) {
+      set.add(key);
+      map.set(key, index);
+      record.set(key, index);
+    }
+    for (const key of keys) {
+      expect(set.has(key) && map.has(key) && record.has(key)).toBe(true);
+      expect(map.get(key)).toBe(record.get(key));
+    }
+  }
+}
+
+useAllCollectionTypes();
 
 /**
  * Compare each collection with its native counterpart, both in one chunk and spread over four chunks.
@@ -125,16 +165,18 @@ function benchBigRecord(maxChunkSize?: number): () => void {
  * @param runOptions The number of samples and warmup iterations, which must be few as building keys is slow.
  * @param options Optional settings of the comparison.
  * @param options.lookupRounds The number of rounds that look up all keys and as many absent keys.
+ * @param options.collectGarbage If garbage is collected before each iteration, which suits iterations that leave much.
  * @param options.timeout The timeout of each comparison in milliseconds.
  */
 function describeComparisonWithNative(
   description: string,
   keyCount: number,
   runOptions: BenchRunOptions,
-  { lookupRounds = 1, timeout }: { lookupRounds?: number; timeout?: number } = {},
+  { lookupRounds = 1, collectGarbage = true, timeout }:
+  { lookupRounds?: number; collectGarbage?: boolean; timeout?: number } = {},
 ): void {
   describe(description, () => {
-    const iterationOptions = { beforeEach: createKeys(keyCount, lookupRounds) };
+    const iterationOptions = { beforeEach: createKeys(keyCount, lookupRounds, collectGarbage) };
     // Spreads the keys over four chunks, to measure the cost of looking up several chunks.
     const quarterChunkSize = keyCount / 4;
 
@@ -173,12 +215,13 @@ function describeComparisonWithNative(
   });
 }
 
-// Lookups of the same keys after the first round skip hashing, so the methods of the collections dominate the time.
+// Lookups of the same keys after the first round skip hashing, and so few keys stay in the CPU cache,
+// so the methods of the collections dominate the time.
 describeComparisonWithNative(
   '1k keys, looked up 100 times',
   1_000,
   { iterations: 64, time: 0, warmupIterations: 16, warmupTime: 0 },
-  { lookupRounds: 100 },
+  { lookupRounds: 100, collectGarbage: false },
 );
 
 describeComparisonWithNative('100k keys', 100_000, { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 });

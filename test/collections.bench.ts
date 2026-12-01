@@ -119,7 +119,7 @@ function benchBigRecord(maxChunkSize?: number): () => void {
 
 /**
  * Compare each collection with its native counterpart, both in one chunk and spread over four chunks.
- * The native counterpart is the reference benchmark of each test, which the CI comparison normalizes to.
+ * Each test names its native benchmark in its meta, which the CI comparison divides the other times by.
  * @param description The name of the comparison.
  * @param keyCount The number of keys to insert.
  * @param runOptions The number of samples and warmup iterations, which must be few as building keys is slow.
@@ -140,7 +140,7 @@ function describeComparisonWithNative(
 
     it('set', async({ bench, task }) => {
       const native = bench('native Set', iterationOptions, benchNativeSet);
-      task.meta.referenceBenchmark = native.name;
+      task.meta.nativeBenchmark = native.name;
       await bench.compare(
         native,
         bench('BigSet', iterationOptions, benchBigSet()),
@@ -151,7 +151,7 @@ function describeComparisonWithNative(
 
     it('map', async({ bench, task }) => {
       const native = bench('native Map', iterationOptions, benchNativeMap);
-      task.meta.referenceBenchmark = native.name;
+      task.meta.nativeBenchmark = native.name;
       await bench.compare(
         native,
         bench('BigMap', iterationOptions, benchBigMap()),
@@ -162,7 +162,7 @@ function describeComparisonWithNative(
 
     it('record', async({ bench, task }) => {
       const native = bench('plain object', iterationOptions, benchPlainObject);
-      task.meta.referenceBenchmark = native.name;
+      task.meta.nativeBenchmark = native.name;
       await bench.compare(
         native,
         bench('BigRecord', iterationOptions, benchBigRecord()),

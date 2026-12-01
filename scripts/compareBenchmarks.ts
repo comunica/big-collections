@@ -6,8 +6,8 @@ import type { JsonAssertionResult } from 'vitest/node';
 declare module 'vitest' {
   // eslint-disable-next-line ts/naming-convention -- Augments the interface of Vitest.
   interface TaskMeta {
-    // The name of the benchmark of this test, such as a native counterpart, that its other benchmarks are compared to.
-    referenceBenchmark?: string;
+    // The name of the benchmark of this test that measures the native counterpart of its other benchmarks.
+    nativeBenchmark?: string;
   }
 }
 
@@ -31,24 +31,24 @@ type BenchmarkLatency = TestBenchmarkTask['latency'];
 
 interface IBenchmarkRuns {
   latencies: BenchmarkLatency[];
-  // The means relative to that of the reference benchmark in the same run, if the test has one.
-  relativeMeans: number[];
+  // The means divided by that of the native benchmark in the same run, if the test has one.
+  meansRelativeToNative: number[];
 }
 
 function addBenchmarkRuns(runsByName: Map<string, IBenchmarkRuns>, report: IBenchmarkReport): void {
   for (const test of report.testResults.flatMap(file => file.assertionResults)) {
     for (const benchmark of test.benchmarks) {
-      const referenceName = test.meta.referenceBenchmark;
-      const reference = benchmark.tasks.find(task => task.name === referenceName);
-      if (referenceName !== undefined && !reference) {
-        throw new Error(`The reference benchmark ${referenceName} of ${benchmark.name} did not run`);
+      const nativeName = test.meta.nativeBenchmark;
+      const native = benchmark.tasks.find(task => task.name === nativeName);
+      if (nativeName !== undefined && !native) {
+        throw new Error(`The native benchmark ${nativeName} of ${benchmark.name} did not run`);
       }
       for (const task of benchmark.tasks) {
         const name = `${benchmark.name} > ${task.name}`;
-        const runs = runsByName.get(name) ?? { latencies: [], relativeMeans: []};
+        const runs = runsByName.get(name) ?? { latencies: [], meansRelativeToNative: []};
         runs.latencies.push(task.latency);
-        if (reference && task !== reference) {
-          runs.relativeMeans.push(task.latency.mean / reference.latency.mean);
+        if (native && task !== native) {
+          runs.meansRelativeToNative.push(task.latency.mean / native.latency.mean);
         }
         runsByName.set(name, runs);
       }
@@ -68,9 +68,9 @@ function getFastest(runs: IBenchmarkRuns | undefined): BenchmarkLatency | undefi
   return runs?.latencies.reduce((fastest, latency) => latency.mean < fastest.mean ? latency : fastest);
 }
 
-function getAverageRelativeMean(runs: IBenchmarkRuns | undefined): number | undefined {
-  return runs && runs.relativeMeans.length > 0 ?
-    runs.relativeMeans.reduce((sum, mean) => sum + mean) / runs.relativeMeans.length :
+function getAverageMeanRelativeToNative(runs: IBenchmarkRuns | undefined): number | undefined {
+  return runs && runs.meansRelativeToNative.length > 0 ?
+    runs.meansRelativeToNative.reduce((sum, mean) => sum + mean) / runs.meansRelativeToNative.length :
     undefined;
 }
 
@@ -100,16 +100,24 @@ export function renderBenchmarkComparison(
 ): string {
   const headRuns = getRunsByName(headReports);
   const baseRuns = getRunsByName(baseReports);
-  const header = [ 'Benchmark', `Current: ${context.headSha}`, `Base: ${context.baseSha}`, 'Ratio', 'Ratio to reference' ];
+  const header = [
+    'Benchmark',
+    `Current: ${context.headSha}`,
+    `Base: ${context.baseSha}`,
+    'Ratio',
+    'Ratio relative to native',
+  ];
   const rows = [ ...new Set([ ...headRuns.keys(), ...baseRuns.keys() ]) ].map((name) => {
-    const headFastest = getFastest(headRuns.get(name));
-    const baseFastest = getFastest(baseRuns.get(name));
+    const head = headRuns.get(name);
+    const base = baseRuns.get(name);
+    const headFastest = getFastest(head);
+    const baseFastest = getFastest(base);
     return formatRow([
       `\`${name}\``,
       formatLatency(headFastest),
       formatLatency(baseFastest),
       formatRatio(headFastest?.mean, baseFastest?.mean),
-      formatRatio(getAverageRelativeMean(headRuns.get(name)), getAverageRelativeMean(baseRuns.get(name))),
+      formatRatio(getAverageMeanRelativeToNative(head), getAverageMeanRelativeToNative(base)),
     ]);
   });
   return [
@@ -117,9 +125,12 @@ export function renderBenchmarkComparison(
     '',
     '# Benchmark results',
     '',
-    'Mean time per iteration and its relative margin of error, of the fastest of alternating runs per side.',
-    'A ratio below 1 means this pull request is faster. The ratio to reference compares the times relative to',
-    'the reference benchmark of their test in the same run, averaged over the runs, which cancels drift between runs.',
+    'Times are the mean per iteration and its relative margin of error, of the fastest of alternating runs per side.',
+    '',
+    '- Ratio: the time of this pull request divided by that of the base. Below 1 means this pull request is faster.',
+    '- Ratio relative to native: the same, after dividing each time by that of the native counterpart',
+    '  (such as `native Set` for `BigSet`) in the same run, averaged over the runs.',
+    '  This cancels out changes in the speed of the runner between runs.',
     '',
     formatRow(header),
     formatRow(header.map(() => '-')),

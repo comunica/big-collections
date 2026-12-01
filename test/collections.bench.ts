@@ -145,7 +145,8 @@ const collectionsInUse: unknown[] = [];
  */
 function useAllCollectionTypes(): void {
   const keys = createIris(1_000, 'warmup');
-  for (const maxChunkSize of [ undefined, 100 ]) {
+  // Spreads the keys over one and over four chunks, as the benchmarks do.
+  for (const maxChunkSize of [ undefined, keys.length / 4 ]) {
     const set = new BigSet<string>(maxChunkSize);
     const map = new BigMap<string, number>(maxChunkSize);
     const record = new BigRecord<number>(maxChunkSize);
@@ -173,8 +174,9 @@ useAllCollectionTypes();
 interface IComparisonOptions {
   // The number of rounds that look up all keys and as many absent keys.
   lookupRounds?: number;
-  // If garbage is collected before each iteration, which plain objects do not survive without losing their
-  // optimized code, so only iterations that leave much garbage do so.
+  // Whether to force a garbage collection before each iteration. Native Sets and Maps are built into V8, and the
+  // collections above stay alive, but plain objects lose their optimized code in one, which costs a few milliseconds
+  // per iteration. So only suites whose iterations are long and leave much garbage should enable it.
   collectGarbage?: boolean;
   // The timeout of each comparison in milliseconds.
   timeout?: number;

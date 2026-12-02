@@ -36,7 +36,7 @@ function createSetSubject(collection: BigSet<string>): ISubject {
     collection,
     native,
     insert(key) {
-      expect(collection.add(key)).toBe(!native.has(key));
+      expect(collection.add(key)).toBe(collection);
       native.add(key);
     },
     iterate: () => collection.values(),
@@ -50,7 +50,7 @@ function createMapSubject(collection: BigMap<string, number> | BigRecord<number>
     collection,
     native,
     insert(key, value) {
-      collection.set(key, value);
+      expect(collection.set(key, value)).toBe(collection);
       native.set(key, value);
       expect(collection.get(key)).toBe(value);
     },

@@ -33,10 +33,10 @@ It ships both ES modules and CommonJS.
 import { BigMap, BigRecord, BigSet } from 'big-collections';
 
 const set = new BigSet<string>();
-set.add('a'); // true, as 'a' was absent
-set.add('a'); // false
+set.add('a').add('b');
+set.add('a'); // No effect, as 'a' is present
 set.has('a'); // true
-set.size; // 1
+set.size; // 2
 set.delete('a'); // true, as 'a' was present
 
 const map = new BigMap<number, string>();
@@ -67,7 +67,6 @@ The collections have the methods of their native counterparts:
 
 All of them are iterable. They differ from their native counterparts as follows:
 
-* `add` returns whether the value was absent, and `set` returns nothing, instead of the collection.
 * The methods that combine a `BigSet` with a set-like object, such as a native `Set`, return a `BigSet`.
 * `BigRecord` has the methods of a map, as plain objects have none.
 

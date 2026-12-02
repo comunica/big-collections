@@ -11,8 +11,7 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
 ])('$name', ({ createMap }) => {
   it('sets and gets values', () => {
     const map = createMap();
-    map.set('a', 1);
-    map.set('b', 2);
+    expect(map.set('a', 1).set('b', 2)).toBe(map);
     expect(map.get('a')).toBe(1);
     expect(map.get('b')).toBe(2);
     expect(map.get('c')).toBeUndefined();

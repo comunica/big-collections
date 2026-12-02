@@ -25,17 +25,15 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue
   /**
    * Add the given value if this set does not contain it yet.
    * @param value The value to add.
-   * @return If the value was absent and has been added.
+   * @return This set.
    */
-  public add(value: TValue): boolean {
+  public add(value: TValue): this {
     const chunk = this.getChunkFor(value);
-    const sizeBefore = chunk.size;
-    // A full chunk is only returned if it holds the value.
-    if (sizeBefore >= this.maxChunkSize) {
-      return false;
+    // A full chunk is only returned if it holds the value, which saves looking it up again.
+    if (chunk.size < this.maxChunkSize) {
+      chunk.add(value);
     }
-    chunk.add(value);
-    return chunk.size > sizeBefore;
+    return this;
   }
 
   // Warning: duplicated in {@link BigMap.has} and {@link BigRecord.has} for performance reasons.

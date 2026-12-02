@@ -50,8 +50,9 @@ export abstract class ChunkedMap<TKey, TValue, TChunk extends IMapChunk<TKey, TV
    * Set the value of the given key, replacing its current value if present.
    * @param key The key to set.
    * @param value The value to set.
+   * @return This map.
    */
-  public abstract set(key: TKey, value: TValue): void;
+  public abstract set(key: TKey, value: TValue): this;
 
   /**
    * Get the value of the given key, after setting it to the given value if the key is absent.

@@ -15,28 +15,27 @@ function createSet<TValue>(values: TValue[], maxChunkSize = 2): BigSet<TValue> {
 describe('BigSet', () => {
   it('adds only absent values', () => {
     const set = new BigSet<string>();
-    expect(set.add('a')).toBe(true);
-    expect(set.add('a')).toBe(false);
-    expect(set.add('b')).toBe(true);
+    expect(set.add('a').add('a').add('b')).toBe(set);
+    expect([ ...set ]).toEqual([ 'a', 'b' ]);
   });
 
   it('adds only absent values over several chunks', () => {
     const set = new BigSet<number>(2);
-    for (let value = 0; value < 6; value++) {
-      expect(set.add(value)).toBe(true);
+    for (let round = 0; round < 2; round++) {
+      for (let value = 0; value < 6; value++) {
+        set.add(value);
+      }
     }
-    for (let value = 0; value < 6; value++) {
-      expect(set.add(value)).toBe(false);
-    }
+    expect([ ...set ]).toEqual([ 0, 1, 2, 3, 4, 5 ]);
+    expect(getChunkSizes(set)).toEqual([ 2, 2, 2 ]);
   });
 
   it('adds only absent values to chunks with deleted values', () => {
     const set = createSet([ 1, 2, 3, 4, 5 ], 4);
     expect(set.delete(1)).toBe(true);
-    expect(set.add(2)).toBe(false);
-    expect(set.add(1)).toBe(true);
+    set.add(2).add(1);
     expect(set.delete(5)).toBe(true);
-    expect(set.add(1)).toBe(false);
+    set.add(1);
     expect([ ...set ]).toEqual([ 2, 3, 4, 1 ]);
   });
 
@@ -56,8 +55,7 @@ describe('BigSet', () => {
     }
     // A native Set of this size throws on adding two values after deleting one, as the deleted one keeps its room.
     expect(set.delete(0)).toBe(true);
-    expect(set.add(-1)).toBe(true);
-    expect(set.add(-2)).toBe(true);
+    set.add(-1).add(-2);
     expect(set.size).toBe(MAX_NATIVE_COLLECTION_SIZE);
     expect(set.has(-2)).toBe(true);
   }, 60_000);

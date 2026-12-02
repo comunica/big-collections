@@ -20,8 +20,9 @@ export class BigMap<TKey, TValue> extends ChunkedMap<TKey, TValue, Map<TKey, TVa
   }
 
   // Warning: duplicated in {@link BigRecord.set} for performance reasons. Duplications should stay in tune!
-  public set(key: TKey, value: TValue): void {
+  public set(key: TKey, value: TValue): this {
     this.getChunkFor(key).set(key, value);
+    return this;
   }
 
   // Warning: duplicated in {@link BigRecord.getOrInsert} for performance reasons. Duplications should stay in tune!

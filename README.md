@@ -1,8 +1,9 @@
 # Big Collections
 
-[![Build status](https://github.com/comunica/big-collections/workflows/CI/badge.svg)](https://github.com/comunica/big-collections/actions?query=workflow%3ACI)
+[![Build status](https://github.com/comunica/big-collections/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/comunica/big-collections/actions/workflows/ci.yml?query=branch%3Amain)
 [![Coverage Status](https://coveralls.io/repos/github/comunica/big-collections/badge.svg?branch=main)](https://coveralls.io/github/comunica/big-collections?branch=main)
 [![npm version](https://badge.fury.io/js/big-collections.svg)](https://www.npmjs.com/package/big-collections)
+[![Benchmarks](https://img.shields.io/badge/benchmarks-main-blue)][benchmark history]
 
 Sets, maps, and records that hold more entries than their native JavaScript counterparts.
 
@@ -127,7 +128,10 @@ Mean time to insert all keys, iterate over them, and then delete those and as ma
 Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object,
 which takes much longer per entry than iterating over a `BigMap`.
 
-CI comments on each pull request how it changes these benchmarks compared to its base.
+CI comments on each pull request how it changes these benchmarks compared to its base,
+and charts them over [the history of `main`][benchmark history].
+
+[benchmark history]: https://comunica.github.io/big-collections/benchmarks/
 
 ## License
 

@@ -1,5 +1,10 @@
 name: CI
 on: [push, pull_request]
+
+env:
+  # The Node.js version of the jobs that run on a single version.
+  NODE_VERSION: 26.x
+
 jobs:
 
   lint:
@@ -12,7 +17,7 @@ jobs:
           key: ${{ runner.os }}-lint-modules-${{ hashFiles('**/yarn.lock') }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.x
+          node-version: ${{ env.NODE_VERSION }}
       - run: yarn install
       - run: yarn run lint
 
@@ -86,7 +91,7 @@ jobs:
           echo "sha=$(git -C base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.x
+          node-version: ${{ env.NODE_VERSION }}
           cache: yarn
           cache-dependency-path: head/yarn.lock
       # Benchmarks run on the TypeScript sources, so the build of the prepare script is skipped.
@@ -122,3 +127,49 @@ jobs:
           path: |
             comparison-comment.md
             comparison-pull-request.txt
+
+  performance-history:
+    name: Performance history
+    # Stores the history on the gh-pages branch of the upstream repository, which must exist beforehand.
+    if: github.repository == 'comunica/big-collections' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - lint
+      - test
+    runs-on: ubuntu-latest
+    # Two runs of the benchmarks take about 7 minutes.
+    timeout-minutes: 20
+    # Runs one at a time, as each one pushes to the gh-pages branch.
+    # A newer pending run replaces an older pending one, so commits pushed in quick succession can lack a data point.
+    concurrency:
+      group: performance-history
+    permissions:
+      # Pushes the history to the gh-pages branch and comments the results on the commit.
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+      # Writes outside the checkout, as storing the history switches it to the gh-pages branch.
+      - name: Run benchmarks
+        run: |
+          for run in 1 2; do
+            yarn run bench --reporter=json --outputFile="$RUNNER_TEMP/benchmarks/$run.json"
+          done
+          node scripts/trackBenchmarks.ts "$RUNNER_TEMP/benchmarks" > "$RUNNER_TEMP/benchmark-history.json"
+      - name: Store the benchmark history
+        uses: benchmark-action/github-action-benchmark@v1
+        with:
+          name: Benchmarks
+          tool: customSmallerIsBetter
+          output-file-path: ${{ runner.temp }}/benchmark-history.json
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          # GitHub Pages serves the charts of this directory, to which scripts/compareBenchmarks.ts links.
+          benchmark-data-dir-path: benchmarks
+          comment-always: true
+          summary-always: true

@@ -106,9 +106,9 @@ Mean time to insert all keys, iterate over them, and then delete those and as ma
 
 | Keys | Collection                 | Native | Big, one chunk | Big, forced into four chunks | ±rme     |
 |------|----------------------------|--------|----------------|------------------------------|----------|
-| 100k | `Set` / `BigSet`           | 65 ms  | 69 ms (1.07×)  | 71 ms (1.10×)                | 1.8–5.1% |
-| 100k | `Map` / `BigMap`           | 80 ms  | 80 ms (1.00×)  | 83 ms (1.03×)                | 1.4–4.7% |
-| 100k | plain object / `BigRecord` | 167 ms | 144 ms (0.86×) | 144 ms (0.86×)               | 3.8–10%  |
+| 100k | `Set` / `BigSet`           | 63 ms  | 64 ms (1.01×)  | 67 ms (1.06×)                | 2.9–4.3% |
+| 100k | `Map` / `BigMap`           | 82 ms  | 77 ms (0.94×)  | 77 ms (0.94×)                | 3.5–8.8% |
+| 100k | plain object / `BigRecord` | 182 ms | 152 ms (0.84×) | 157 ms (0.86×)               | 2.3–5.9% |
 
 On a `BigSet` and a `BigMap`, `forEach` iterates several times faster than `for...of`,
 as it calls the native `forEach` of each chunk.

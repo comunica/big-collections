@@ -12,6 +12,14 @@ export function getChunkSizes(collection: ChunkedCollection<any, any, IChunk<any
 }
 
 /**
+ * @param collection A chunked collection.
+ * @return The keys of each of its chunks.
+ */
+export function getChunkKeys(collection: ChunkedCollection<any, any, IChunk<any, any>>): unknown[][] {
+  return collection['chunks'].map(chunk => [ ...chunk.keys() ]);
+}
+
+/**
  * A Set that takes a limited number of insertions, as a native Set does at its maximum size:
  * a deleted value keeps its room.
  */

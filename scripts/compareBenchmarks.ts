@@ -1,22 +1,15 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { TestBenchmarkTask } from 'vitest';
-import type { JsonAssertionResult } from 'vitest/node';
+import { existsSync } from 'node:fs';
+import type { BenchmarkLatency, IBenchmarkReport } from './benchmarkReports.ts';
+import {
+  formatRelativeMarginOfError,
+  getAverageMeanRelativeToNative,
+  getFastest,
+  getRunsByName,
+  readBenchmarkReports,
+} from './benchmarkReports.ts';
 
-declare module 'vitest' {
-  // eslint-disable-next-line ts/naming-convention -- Augments the interface of Vitest.
-  interface TaskMeta {
-    // The name of the benchmark of this test that measures the native counterpart of its other benchmarks.
-    nativeBenchmark?: string;
-  }
-}
-
-/**
- * The part of a report of Vitest's JSON reporter that holds benchmark results.
- */
-export interface IBenchmarkReport {
-  testResults: { assertionResults: Pick<JsonAssertionResult, 'meta' | 'benchmarks'>[] }[];
-}
+// The charts of the benchmarks over the history of the main branch, which the CI publishes on GitHub Pages.
+const BENCHMARK_HISTORY_URL = 'https://comunica.github.io/big-collections/benchmarks/';
 
 /**
  * The commits and CI run that a comparison is made for.
@@ -27,59 +20,12 @@ export interface IComparisonContext {
   runUrl: string;
 }
 
-type BenchmarkLatency = TestBenchmarkTask['latency'];
-
-interface IBenchmarkRuns {
-  latencies: BenchmarkLatency[];
-  // The means divided by that of the native benchmark in the same run, if the test has one.
-  meansRelativeToNative: number[];
-}
-
-function addBenchmarkRuns(runsByName: Map<string, IBenchmarkRuns>, report: IBenchmarkReport): void {
-  for (const test of report.testResults.flatMap(file => file.assertionResults)) {
-    for (const benchmark of test.benchmarks) {
-      const nativeName = test.meta.nativeBenchmark;
-      const native = benchmark.tasks.find(task => task.name === nativeName);
-      if (nativeName !== undefined && !native) {
-        throw new Error(`The native benchmark ${nativeName} of ${benchmark.name} did not run`);
-      }
-      for (const task of benchmark.tasks) {
-        const name = `${benchmark.name} > ${task.name}`;
-        const runs = runsByName.get(name) ?? { latencies: [], meansRelativeToNative: []};
-        runs.latencies.push(task.latency);
-        if (native && task !== native) {
-          runs.meansRelativeToNative.push(task.latency.mean / native.latency.mean);
-        }
-        runsByName.set(name, runs);
-      }
-    }
-  }
-}
-
-function getRunsByName(reports: IBenchmarkReport[]): Map<string, IBenchmarkRuns> {
-  const runsByName = new Map<string, IBenchmarkRuns>();
-  for (const report of reports) {
-    addBenchmarkRuns(runsByName, report);
-  }
-  return runsByName;
-}
-
-function getFastest(runs: IBenchmarkRuns | undefined): BenchmarkLatency | undefined {
-  return runs?.latencies.reduce((fastest, latency) => latency.mean < fastest.mean ? latency : fastest);
-}
-
-function getAverageMeanRelativeToNative(runs: IBenchmarkRuns | undefined): number | undefined {
-  return runs && runs.meansRelativeToNative.length > 0 ?
-    runs.meansRelativeToNative.reduce((sum, mean) => sum + mean) / runs.meansRelativeToNative.length :
-    undefined;
-}
-
 function formatRow(cells: string[]): string {
   return `| ${cells.join(' | ')} |`;
 }
 
 function formatLatency(latency: BenchmarkLatency | undefined): string {
-  return latency ? `\`${latency.mean.toFixed(1)}\` ms ±${latency.rme.toFixed(1)}%` : 'missing';
+  return latency ? `\`${latency.mean.toFixed(1)}\` ms ${formatRelativeMarginOfError(latency)}` : 'missing';
 }
 
 function formatRatio(head: number | undefined, base: number | undefined): string {
@@ -110,14 +56,14 @@ export function renderBenchmarkComparison(
   const rows = [ ...new Set([ ...headRuns.keys(), ...baseRuns.keys() ]) ].map((name) => {
     const head = headRuns.get(name);
     const base = baseRuns.get(name);
-    const headFastest = getFastest(head);
-    const baseFastest = getFastest(base);
+    const headFastest = head && getFastest(head);
+    const baseFastest = base && getFastest(base);
     return formatRow([
       `\`${name}\``,
       formatLatency(headFastest),
       formatLatency(baseFastest),
       formatRatio(headFastest?.mean, baseFastest?.mean),
-      formatRatio(getAverageMeanRelativeToNative(head), getAverageMeanRelativeToNative(base)),
+      formatRatio(head && getAverageMeanRelativeToNative(head), base && getAverageMeanRelativeToNative(base)),
     ]);
   });
   return [
@@ -136,7 +82,7 @@ export function renderBenchmarkComparison(
     formatRow(header.map(() => '-')),
     ...rows,
     '',
-    `Measured by [this CI run](${context.runUrl}).`,
+    `Measured by [this CI run](${context.runUrl}). See [the history on main](${BENCHMARK_HISTORY_URL}).`,
     '',
   ].join('\n');
 }
@@ -144,13 +90,12 @@ export function renderBenchmarkComparison(
 // Usage: node scripts/compareBenchmarks.ts <head reports dir> <base reports dir> <head sha> <base sha> <run URL>
 if (import.meta.main) {
   const [ headDirectory, baseDirectory, headSha, baseSha, runUrl ] = process.argv.slice(2);
-  // A directory lacks the reports of runs that could not run, which marks their benchmarks as missing.
-  const readReports = (directory: string): IBenchmarkReport[] => existsSync(directory) ?
-    readdirSync(directory).map(file => JSON.parse(readFileSync(join(directory, file), 'utf8')) as IBenchmarkReport) :
-      [];
+  // A side of which no run succeeded has no directory, which marks its benchmarks as missing.
+  const readReportsIfAny = (directory: string): IBenchmarkReport[] =>
+    existsSync(directory) ? readBenchmarkReports(directory) : [];
   process.stdout.write(renderBenchmarkComparison(
-    readReports(headDirectory),
-    readReports(baseDirectory),
+    readReportsIfAny(headDirectory),
+    readReportsIfAny(baseDirectory),
     { headSha, baseSha, runUrl },
   ));
 }

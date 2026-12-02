@@ -1,6 +1,6 @@
 # Big Collections
 
-[![Build status](https://github.com/comunica/big-collections/workflows/CI/badge.svg)](https://github.com/comunica/big-collections/actions?query=workflow%3ACI)
+[![Build status](https://github.com/comunica/big-collections/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/comunica/big-collections/actions/workflows/ci.yml?query=branch%3Amain)
 [![Coverage Status](https://coveralls.io/repos/github/comunica/big-collections/badge.svg?branch=main)](https://coveralls.io/github/comunica/big-collections?branch=main)
 [![npm version](https://badge.fury.io/js/big-collections.svg)](https://www.npmjs.com/package/big-collections)
 [![Benchmarks](https://img.shields.io/badge/benchmarks-main-blue)][benchmark history]

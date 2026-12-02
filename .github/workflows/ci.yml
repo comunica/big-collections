@@ -130,14 +130,16 @@ jobs:
 
   performance-history:
     name: Performance history
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Stores the history on the gh-pages branch of the upstream repository, which must exist beforehand.
+    if: github.repository == 'comunica/big-collections' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
       - lint
       - test
     runs-on: ubuntu-latest
     # Two runs of the benchmarks take about 7 minutes.
     timeout-minutes: 20
-    # Queues the runs, as each one pushes to the gh-pages branch.
+    # Runs one at a time, as each one pushes to the gh-pages branch.
+    # A newer pending run replaces an older pending one, so commits pushed in quick succession can lack a data point.
     concurrency:
       group: performance-history
     permissions:

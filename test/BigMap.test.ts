@@ -1,5 +1,5 @@
 /* eslint-disable unicorn/no-array-for-each -- The rule takes forEach of the collections for that of arrays. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
@@ -84,7 +84,9 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
     it('gets present values instead of inserting', () => {
       expect(map.getOrInsert('a', 10)).toBe(0);
       expect(map.getOrInsert('e', 14)).toBe(4);
-      expect(map.getOrInsertComputed('c', () => 12)).toBe(2);
+      const compute = vi.fn(() => 12);
+      expect(map.getOrInsertComputed('c', compute)).toBe(2);
+      expect(compute).not.toHaveBeenCalled();
       expect(map.size).toBe(5);
     });
 
@@ -100,7 +102,9 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
       map.set('f', undefined);
       expect(map.getOrInsert('a', 10)).toBeUndefined();
       expect(map.getOrInsert('f', 15)).toBeUndefined();
-      expect(map.getOrInsertComputed('a', () => 10)).toBeUndefined();
+      const compute = vi.fn(() => 10);
+      expect(map.getOrInsertComputed('a', compute)).toBeUndefined();
+      expect(compute).not.toHaveBeenCalled();
       expect(map.size).toBe(6);
     });
 

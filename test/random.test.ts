@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
 import type { BigSet } from '../lib/BigSet.js';
-import { getChunkSizes, LimitedBigMap, LimitedBigSet } from './chunkedCollections.js';
+import { LimitedBigMap, LimitedBigSet } from './chunkedCollections.js';
 
 /**
  * Create a seeded random number generator (mulberry32), so failures are reproducible.
@@ -12,7 +12,7 @@ import { getChunkSizes, LimitedBigMap, LimitedBigSet } from './chunkedCollection
 function createRandom(seed: number): (below: number) => number {
   let state = seed;
   return (below) => {
-    state = Math.trunc(state + 0x6D_2B_79_F5);
+    state = (state + 0x6D_2B_79_F5) >>> 0;
     let result = Math.imul(state ^ (state >>> 15), state | 1);
     result ^= result + Math.imul(result ^ (result >>> 7), result | 61);
     return ((result ^ (result >>> 14)) >>> 0) % below;
@@ -72,17 +72,27 @@ interface IRunOptions {
 }
 
 /**
- * Check that no chunk can be removed and no chunks can be merged, which holds when no chunk is being iterated.
+ * Find the chunks that could be removed, and the neighbors that could be merged as no iteration is within them.
  * @param collection The collection to check the chunks of.
  * @param maxChunkSize Its maximum chunk size.
+ * @return A description of each, of which there are none in a compact collection.
  */
-function expectCompact(collection: ISubject['collection'], maxChunkSize: number): void {
-  const sizes = getChunkSizes(collection);
-  for (let i = 0; i < sizes.length - 1; i++) {
-    expect(sizes[i], `chunk ${i} of sizes ${sizes.join(',')}`).toBeGreaterThan(0);
-    expect(sizes[i] + sizes[i + 1], `chunks ${i} and ${i + 1} of sizes ${sizes.join(',')}`)
-      .toBeGreaterThan(Math.floor(maxChunkSize / 2));
+function findUncompactChunks(collection: ISubject['collection'], maxChunkSize: number): string[] {
+  const chunks: { size: number }[] = collection['chunks'];
+  // eslint-disable-next-line ts/dot-notation -- Bracket access reads the private pin counts.
+  const pinCounts: Map<unknown, number> = collection['pinCounts'];
+  const sizes = (): string => chunks.map(chunk => chunk.size).join(',');
+  const problems: string[] = [];
+  for (let i = 0; i < chunks.length - 1; i++) {
+    if (chunks[i].size === 0) {
+      problems.push(`chunk ${i} of sizes ${sizes()} is empty`);
+    }
+    if (chunks[i].size + chunks[i + 1].size <= Math.floor(maxChunkSize / 2) &&
+      !pinCounts.has(chunks[i]) && !pinCounts.has(chunks[i + 1])) {
+      problems.push(`chunks ${i} and ${i + 1} of sizes ${sizes()} fit in half a chunk`);
+    }
   }
+  return problems;
 }
 
 /**
@@ -95,45 +105,47 @@ function runRandomOperations(subject: ISubject, options: IRunOptions): void {
   const { seed, maxChunkSize, insertWhileIterating, abandonIterations } = options;
   const random = createRandom(seed);
   const iterations: { iterator: Iterator<unknown>; nativeIterator: Iterator<unknown> }[] = [];
-  let abandoned = false;
   for (let step = 0; step < 600; step++) {
-    const key = `key${random(maxChunkSize * 6)}`;
-    const operation = random(100);
-    if (operation < 38) {
-      if (insertWhileIterating || iterations.length === 0 || native.has(key)) {
-        insert(key, step);
+    try {
+      const key = `key${random(maxChunkSize * 6)}`;
+      const operation = random(100);
+      if (operation < 38) {
+        if (insertWhileIterating || iterations.length === 0 || native.has(key)) {
+          insert(key, step);
+        }
+      } else if (operation < 70) {
+        expect(collection.delete(key)).toBe(native.delete(key));
+      } else if (operation < 71) {
+        collection.clear();
+        native.clear();
+      } else if (operation < 76) {
+        iterations.push({ iterator: iterate(), nativeIterator: iterateNative() });
+      } else if (operation < 96 && iterations.length > 0) {
+        const index = random(iterations.length);
+        const { iterator, nativeIterator } = iterations[index];
+        const item = iterator.next();
+        expect(item).toEqual(nativeIterator.next());
+        if (item.done) {
+          iterations.splice(index, 1);
+        }
+      } else if (iterations.length > 0) {
+        const [{ iterator }] = iterations.splice(random(iterations.length), 1);
+        // An abandoned iteration keeps its chunk pinned.
+        if (!abandonIterations || random(2) === 0) {
+          iterator.return!();
+        }
       }
-    } else if (operation < 70) {
-      expect(collection.delete(key)).toBe(native.delete(key));
-    } else if (operation < 71) {
-      collection.clear();
-      native.clear();
-    } else if (operation < 76) {
-      iterations.push({ iterator: iterate(), nativeIterator: iterateNative() });
-    } else if (operation < 96 && iterations.length > 0) {
-      const index = random(iterations.length);
-      const { iterator, nativeIterator } = iterations[index];
-      const item = iterator.next();
-      expect(item, `step ${step}`).toEqual(nativeIterator.next());
-      if (item.done) {
-        iterations.splice(index, 1);
+      expect(collection.has(key)).toBe(native.has(key));
+      expect(collection.size).toBe(native.size);
+      expect(collection['firstChunk']).toBe(collection['chunks'][0]);
+      expect(findUncompactChunks(collection, maxChunkSize)).toEqual([]);
+      if (random(10) === 0) {
+        expect([ ...{ [Symbol.iterator]: iterate } ]).toEqual([ ...{ [Symbol.iterator]: iterateNative } ]);
       }
-    } else if (iterations.length > 0) {
-      const [{ iterator }] = iterations.splice(random(iterations.length), 1);
-      if (abandonIterations && random(2) === 0) {
-        abandoned = true;
-      } else {
-        iterator.return!();
-      }
-    }
-    expect(collection.has(key)).toBe(native.has(key));
-    expect(collection.size).toBe(native.size);
-    expect(collection['firstChunk']).toBe(collection['chunks'][0]);
-    if (iterations.length === 0 && !abandoned) {
-      expectCompact(collection, maxChunkSize);
-    }
-    if (random(10) === 0) {
-      expect([ ...{ [Symbol.iterator]: iterate } ], `step ${step}`).toEqual([ ...{ [Symbol.iterator]: iterateNative } ]);
+    } catch (error: unknown) {
+      // Locates the failure, so the run can be reproduced.
+      (<Error> error).message = `Seed ${seed}, step ${step}: ${(<Error> error).message}`;
+      throw error;
     }
   }
 }

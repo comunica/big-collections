@@ -69,7 +69,9 @@ describe('BigSet', () => {
     });
 
     it('returns sets with its own maximum chunk size', () => {
+      // The union is copied from this set, and the intersection is built anew.
       expect(getChunkSizes(set.union(small))).toEqual([ 2, 2, 2 ]);
+      expect(getChunkSizes(set.intersection(new Set([ 1, 2, 3, 4, 5, 6 ])))).toEqual([ 2, 2, 1 ]);
     });
 
     it('takes the union', () => {
@@ -81,6 +83,7 @@ describe('BigSet', () => {
     it('takes the intersection in the order of the smaller one', () => {
       expect([ ...set.intersection(small) ]).toEqual([ 4, 1 ]);
       expect([ ...set.intersection(large) ]).toEqual([ 2, 5 ]);
+      expect([ ...set.intersection(new Set([ 5, 4, 3, 2, 1 ])) ]).toEqual([ 1, 2, 3, 4, 5 ]);
       expect([ ...set.intersection(new Set<number>()) ]).toEqual([]);
     });
 

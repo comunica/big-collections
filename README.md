@@ -70,6 +70,7 @@ They differ from their native counterparts in the following:
 * `add` returns whether the value was absent, and `set` returns nothing, instead of the collection.
 * The methods of `BigSet` that combine sets return a `BigSet`. They take any set-like object, such as a native `Set` or a `BigSet`.
 * `BigRecord` has the methods of a map, as plain objects have none.
+* `getOrInsert` and `getOrInsertComputed` also work in runtimes of which the native `Map` lacks them.
 
 ### Iteration order
 
@@ -113,6 +114,18 @@ with the factor relative to native and the relative margin of error:
 | 1M   | plain object / `BigRecord` | 3,816 ms | 3,645 ms (0.96×) | 3,393 ms (0.89×)             | 3.8–7.3% |
 
 The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
+
+Mean time to insert all keys, iterate over them, and then delete those and as many absent keys:
+
+| Keys | Collection                 | Native | Big, one chunk | Big, forced into four chunks | ±rme     |
+|------|----------------------------|--------|----------------|------------------------------|----------|
+| 100k | `Set` / `BigSet`           | 65 ms  | 69 ms (1.07×)  | 71 ms (1.10×)                | 1.8–5.1% |
+| 100k | `Map` / `BigMap`           | 80 ms  | 80 ms (1.00×)  | 83 ms (1.03×)                | 1.4–4.7% |
+| 100k | plain object / `BigRecord` | 167 ms | 144 ms (0.86×) | 144 ms (0.86×)               | 3.8–10%  |
+
+`forEach` iterates several times faster than `for...of`, as it calls the native `forEach` of each chunk.
+Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object,
+which takes much longer per entry than iterating over a `BigMap`.
 
 CI comments on each pull request how it changes these benchmarks compared to its base.
 

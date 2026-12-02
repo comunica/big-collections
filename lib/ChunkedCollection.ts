@@ -227,13 +227,13 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Replace chunks, which is the only way in which the list of chunks changes.
    * @param index The index of the first chunk to replace.
    * @param count The number of chunks to replace.
-   * @param replacements The chunks to put in their place.
+   * @param newChunks The chunks to put in their place, from which no keys may have been deleted yet.
    */
-  private replaceChunks(index: number, count: number, ...replacements: TChunk[]): void {
-    this.chunks.splice(index, count, ...replacements);
+  private replaceChunks(index: number, count: number, ...newChunks: TChunk[]): void {
+    this.chunks.splice(index, count, ...newChunks);
     this.firstChunk = this.chunks[0];
-    if (this.chunks.at(-1) === replacements.at(-1)) {
-      // The last chunk is a new one, from which no keys have been deleted.
+    if (this.chunks.at(-1) === newChunks.at(-1)) {
+      // The last chunk is a new one. It may hold keys, but none was deleted from it, so it has all of its room.
       this.lastChunkCapacity = this.maxChunkSize;
     }
   }

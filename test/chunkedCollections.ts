@@ -4,18 +4,10 @@ import type { ChunkedCollection, IChunk } from '../lib/ChunkedCollection.js';
 
 /**
  * @param collection A chunked collection.
- * @return The size of each of its chunks.
- */
-export function getChunkSizes(collection: ChunkedCollection<any, any, IChunk<any, any>>): number[] {
-  // Bracket access reads the protected chunks while keeping their type.
-  return collection['chunks'].map(chunk => chunk.size);
-}
-
-/**
- * @param collection A chunked collection.
  * @return The keys of each of its chunks.
  */
 export function getChunkKeys(collection: ChunkedCollection<any, any, IChunk<any, any>>): unknown[][] {
+  // Bracket access reads the protected chunks while keeping their type.
   return collection['chunks'].map(chunk => [ ...chunk.keys() ]);
 }
 

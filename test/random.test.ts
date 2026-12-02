@@ -72,27 +72,17 @@ interface IRunOptions {
 }
 
 /**
- * Find the chunks that could be removed, and the neighbors that could be merged as no iteration is within them.
+ * Check that no chunk can be removed, and that no neighbors can be merged unless an iteration is within one of them.
  * @param collection The collection to check the chunks of.
  * @param maxChunkSize Its maximum chunk size.
- * @return A description of each, of which there are none in a compact collection.
  */
-function findUncompactChunks(collection: ISubject['collection'], maxChunkSize: number): string[] {
+function expectCompact(collection: ISubject['collection'], maxChunkSize: number): void {
   const chunks: { size: number }[] = collection['chunks'];
   // eslint-disable-next-line ts/dot-notation -- Bracket access reads the private pin counts.
   const pinCounts: Map<unknown, number> = collection['pinCounts'];
-  const sizes = (): string => chunks.map(chunk => chunk.size).join(',');
-  const problems: string[] = [];
-  for (let i = 0; i < chunks.length - 1; i++) {
-    if (chunks[i].size === 0) {
-      problems.push(`chunk ${i} of sizes ${sizes()} is empty`);
-    }
-    if (chunks[i].size + chunks[i + 1].size <= Math.floor(maxChunkSize / 2) &&
-      !pinCounts.has(chunks[i]) && !pinCounts.has(chunks[i + 1])) {
-      problems.push(`chunks ${i} and ${i + 1} of sizes ${sizes()} fit in half a chunk`);
-    }
-  }
-  return problems;
+  const uncompact = chunks.slice(1).findIndex((next, i) => chunks[i].size === 0 ||
+    (chunks[i].size + next.size <= Math.floor(maxChunkSize / 2) && !pinCounts.has(chunks[i]) && !pinCounts.has(next)));
+  expect(uncompact, `chunk sizes ${chunks.map(chunk => chunk.size).join(',')}`).toBe(-1);
 }
 
 /**
@@ -106,46 +96,40 @@ function runRandomOperations(subject: ISubject, options: IRunOptions): void {
   const random = createRandom(seed);
   const iterations: { iterator: Iterator<unknown>; nativeIterator: Iterator<unknown> }[] = [];
   for (let step = 0; step < 600; step++) {
-    try {
-      const key = `key${random(maxChunkSize * 6)}`;
-      const operation = random(100);
-      if (operation < 38) {
-        if (insertWhileIterating || iterations.length === 0 || native.has(key)) {
-          insert(key, step);
-        }
-      } else if (operation < 70) {
-        expect(collection.delete(key)).toBe(native.delete(key));
-      } else if (operation < 71) {
-        collection.clear();
-        native.clear();
-      } else if (operation < 76) {
-        iterations.push({ iterator: iterate(), nativeIterator: iterateNative() });
-      } else if (operation < 96 && iterations.length > 0) {
-        const index = random(iterations.length);
-        const { iterator, nativeIterator } = iterations[index];
-        const item = iterator.next();
-        expect(item).toEqual(nativeIterator.next());
-        if (item.done) {
-          iterations.splice(index, 1);
-        }
-      } else if (iterations.length > 0) {
-        const [{ iterator }] = iterations.splice(random(iterations.length), 1);
-        // An abandoned iteration keeps its chunk pinned.
-        if (!abandonIterations || random(2) === 0) {
-          iterator.return!();
-        }
+    const key = `key${random(maxChunkSize * 6)}`;
+    const operation = random(100);
+    if (operation < 38) {
+      if (insertWhileIterating || iterations.length === 0 || native.has(key)) {
+        insert(key, step);
       }
-      expect(collection.has(key)).toBe(native.has(key));
-      expect(collection.size).toBe(native.size);
-      expect(collection['firstChunk']).toBe(collection['chunks'][0]);
-      expect(findUncompactChunks(collection, maxChunkSize)).toEqual([]);
-      if (random(10) === 0) {
-        expect([ ...{ [Symbol.iterator]: iterate } ]).toEqual([ ...{ [Symbol.iterator]: iterateNative } ]);
+    } else if (operation < 70) {
+      expect(collection.delete(key)).toBe(native.delete(key));
+    } else if (operation < 71) {
+      collection.clear();
+      native.clear();
+    } else if (operation < 76) {
+      iterations.push({ iterator: iterate(), nativeIterator: iterateNative() });
+    } else if (operation < 96 && iterations.length > 0) {
+      const index = random(iterations.length);
+      const { iterator, nativeIterator } = iterations[index];
+      const item = iterator.next();
+      expect(item, `step ${step}`).toEqual(nativeIterator.next());
+      if (item.done) {
+        iterations.splice(index, 1);
       }
-    } catch (error: unknown) {
-      // Locates the failure, so the run can be reproduced.
-      (<Error> error).message = `Seed ${seed}, step ${step}: ${(<Error> error).message}`;
-      throw error;
+    } else if (iterations.length > 0) {
+      const [{ iterator }] = iterations.splice(random(iterations.length), 1);
+      // An abandoned iteration keeps its chunk pinned.
+      if (!abandonIterations || random(2) === 0) {
+        iterator.return!();
+      }
+    }
+    expect(collection.has(key)).toBe(native.has(key));
+    expect(collection.size).toBe(native.size);
+    expect(collection['firstChunk']).toBe(collection['chunks'][0]);
+    expectCompact(collection, maxChunkSize);
+    if (random(10) === 0) {
+      expect([ ...{ [Symbol.iterator]: iterate } ], `step ${step}`).toEqual([ ...{ [Symbol.iterator]: iterateNative } ]);
     }
   }
 }
@@ -169,13 +153,11 @@ describe.each(<{ name: string; createSubject: (maxChunkSize: number) => ISubject
   },
 ])('random operations on a $name', ({ createSubject, insertWhileIterating }) => {
   describe.each([ false, true ])('with abandoned iterations: %s', (abandonIterations) => {
-    it.each([ 1, 2, 3, 4, 7, 16 ])('keep chunks of %s equal to the native counterpart', (maxChunkSize) => {
-      for (let seed = 0; seed < 40; seed++) {
-        runRandomOperations(
-          createSubject(maxChunkSize),
-          { seed, maxChunkSize, insertWhileIterating, abandonIterations },
-        );
-      }
+    describe.each([ 1, 2, 3, 4, 7, 16 ])('and chunks of %s', (maxChunkSize) => {
+      it.for(Array.from({ length: 40 }, (_, seed) => seed))('behave as the native counterpart with seed %s', (seed) => {
+        const options = { seed, maxChunkSize, insertWhileIterating, abandonIterations };
+        runRandomOperations(createSubject(maxChunkSize), options);
+      });
     });
   });
 });

@@ -1,8 +1,9 @@
 /* eslint-disable unicorn/no-array-for-each -- The rule takes forEach of the collections for that of arrays. */
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { ISetLike } from '../lib/BigSet.js';
 import { BigSet } from '../lib/BigSet.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
-import { getChunkSizes } from './chunkedCollections.js';
+import { getChunkKeys } from './chunkedCollections.js';
 
 function createSet<TValue>(values: TValue[], maxChunkSize = 2): BigSet<TValue> {
   const set = new BigSet<TValue>(maxChunkSize);
@@ -58,88 +59,59 @@ describe('BigSet', () => {
   });
 
   describe('combined with a set-like object', () => {
+    const small = new Set([ 4, 9, 1 ]);
+    const large = new Set([ 9, 8, 5, 7, 6, 2, 0 ]);
     let set: BigSet<number>;
-    let small: Set<number>;
-    let large: Set<number>;
 
     beforeEach(() => {
       set = createSet([ 1, 2, 3, 4, 5 ]);
-      small = new Set([ 4, 9, 1 ]);
-      large = new Set([ 9, 8, 5, 7, 6, 2, 0 ]);
+    });
+
+    // An intersection is in the order of the smaller set, or of this set if both are as large.
+    it.each(<[ string, ISetLike<unknown>, unknown ][]> [
+      [ 'union', small, [ 1, 2, 3, 4, 5, 9 ]],
+      [ 'union', new Set([ 'a' ]), [ 1, 2, 3, 4, 5, 'a' ]],
+      [ 'intersection', small, [ 4, 1 ]],
+      [ 'intersection', large, [ 2, 5 ]],
+      [ 'intersection', new Set([ 5, 4, 3, 2, 1 ]), [ 1, 2, 3, 4, 5 ]],
+      [ 'intersection', new Set(), []],
+      [ 'intersection', new Map([[ 5, 'a' ], [ 6, 'b' ]]), [ 5 ]],
+      [ 'difference', small, [ 2, 3, 5 ]],
+      [ 'difference', large, [ 1, 3, 4 ]],
+      [ 'symmetricDifference', small, [ 2, 3, 5, 9 ]],
+      [ 'symmetricDifference', large, [ 1, 3, 4, 9, 8, 7, 6, 0 ]],
+      [ 'isSubsetOf', small, false ],
+      [ 'isSubsetOf', large, false ],
+      [ 'isSubsetOf', new Set([ 5, 4, 3, 2, 1 ]), true ],
+      [ 'isSubsetOf', new Set([ 0, 5, 4, 3, 2, 1 ]), true ],
+      [ 'isSupersetOf', small, false ],
+      [ 'isSupersetOf', large, false ],
+      [ 'isSupersetOf', new Set([ 5, 1 ]), true ],
+      [ 'isSupersetOf', new Set(), true ],
+      [ 'isDisjointFrom', small, false ],
+      [ 'isDisjointFrom', large, false ],
+      [ 'isDisjointFrom', new Set([ 9, 8 ]), true ],
+      [ 'isDisjointFrom', new Set([ 9, 8, 7, 6, 0, -1 ]), true ],
+    ])('%s(%o)', (method, other, expected) => {
+      const result = (<(other: ISetLike<unknown>) => unknown> set[<keyof BigSet<number>> method]).call(set, other);
+      expect(result instanceof BigSet ? [ ...result ] : result).toEqual(expected);
+      expect([ ...set ]).toEqual([ 1, 2, 3, 4, 5 ]);
     });
 
     it('returns sets with its own maximum chunk size', () => {
       // The union is copied from this set, and the intersection is built anew.
-      expect(getChunkSizes(set.union(small))).toEqual([ 2, 2, 2 ]);
-      expect(getChunkSizes(set.intersection(new Set([ 1, 2, 3, 4, 5, 6 ])))).toEqual([ 2, 2, 1 ]);
+      expect(getChunkKeys(set.union(small))).toEqual([[ 1, 2 ], [ 3, 4 ], [ 5, 9 ]]);
+      expect(getChunkKeys(set.intersection(new Set([ 1, 2, 3, 4, 5, 6 ])))).toEqual([[ 1, 2 ], [ 3, 4 ], [ 5 ]]);
     });
 
-    it('takes the union', () => {
-      expect([ ...set.union(small) ]).toEqual([ 1, 2, 3, 4, 5, 9 ]);
-      expect([ ...set.union(new Set([ 'a' ])) ]).toEqual([ 1, 2, 3, 4, 5, 'a' ]);
-      expect(set.size).toBe(5);
-    });
-
-    it('takes the intersection in the order of the smaller one', () => {
-      expect([ ...set.intersection(small) ]).toEqual([ 4, 1 ]);
-      expect([ ...set.intersection(large) ]).toEqual([ 2, 5 ]);
-      expect([ ...set.intersection(new Set([ 5, 4, 3, 2, 1 ])) ]).toEqual([ 1, 2, 3, 4, 5 ]);
-      expect([ ...set.intersection(new Set<number>()) ]).toEqual([]);
-    });
-
-    it('takes the difference', () => {
-      expect([ ...set.difference(small) ]).toEqual([ 2, 3, 5 ]);
-      expect([ ...set.difference(large) ]).toEqual([ 1, 3, 4 ]);
-      expect(set.size).toBe(5);
-    });
-
-    it('takes the symmetric difference', () => {
-      expect([ ...set.symmetricDifference(small) ]).toEqual([ 2, 3, 5, 9 ]);
-      expect([ ...set.symmetricDifference(large) ]).toEqual([ 1, 3, 4, 9, 8, 7, 6, 0 ]);
-    });
-
-    it('checks whether it is a subset', () => {
-      expect(set.isSubsetOf(small)).toBe(false);
-      expect(set.isSubsetOf(large)).toBe(false);
-      expect(set.isSubsetOf(new Set([ 5, 4, 3, 2, 1 ]))).toBe(true);
-      expect(set.isSubsetOf(new Set([ 0, 5, 4, 3, 2, 1 ]))).toBe(true);
-    });
-
-    it('checks whether it is a superset', () => {
-      expect(set.isSupersetOf(small)).toBe(false);
-      expect(set.isSupersetOf(large)).toBe(false);
-      expect(set.isSupersetOf(new Set([ 5, 1 ]))).toBe(true);
-      expect(set.isSupersetOf(new Set())).toBe(true);
-    });
-
-    it('checks whether it is disjoint', () => {
-      expect(set.isDisjointFrom(small)).toBe(false);
-      expect(set.isDisjointFrom(large)).toBe(false);
-      expect(set.isDisjointFrom(new Set([ 9, 8 ]))).toBe(true);
-      expect(set.isDisjointFrom(new Set([ 9, 8, 7, 6, 0, -1 ]))).toBe(true);
-    });
-
-    it('takes the keys of a map', () => {
-      expect([ ...set.intersection(new Map([[ 5, 'a' ], [ 6, 'b' ]])) ]).toEqual([ 5 ]);
-    });
-
-    it('closes the iterator of the keys when it does not consume all of them', () => {
-      const other = createSet([ 9, 1, 2, 3, 4, 5 ], 4);
-      expect(createSet([ 0, 1, 2, 3, 4, 5, 6 ]).isSupersetOf(other)).toBe(false);
-      for (const value of [ 2, 3, 4, 1 ]) {
-        other.delete(value);
-      }
-      // An iterator that is left open would keep the first chunk from being merged.
-      expect(getChunkSizes(other)).toEqual([ 2 ]);
-    });
-
-    it('closes its own iteration when it finds a common value', () => {
-      const first = createSet([ 1, 2, 3, 4, 5, 6 ], 4);
-      expect(first.isDisjointFrom(new Set([ 9, 8, 7, 6, 5, 4, 1 ]))).toBe(false);
-      for (const value of [ 2, 3, 4, 6 ]) {
-        first.delete(value);
-      }
-      expect(getChunkSizes(first)).toEqual([ 2 ]);
+    it('closes the iterations that it stops early', () => {
+      const other = createSet([ 9, 1, 2 ]);
+      expect(set.isSupersetOf(other)).toBe(false);
+      expect(set.isDisjointFrom(other)).toBe(false);
+      expect(set.isDisjointFrom(new Set([ 0, 6, 7, 8, 9, 1 ]))).toBe(false);
+      expect(set.isSubsetOf(new Set([ 0, 6, 7, 8, 9, 2 ]))).toBe(false);
+      // eslint-disable-next-line ts/dot-notation -- Bracket access reads the private pin counts.
+      expect([ set['pinCounts'].size, other['pinCounts'].size ]).toEqual([ 0, 0 ]);
     });
 
     it('copies itself chunk by chunk, without the room of deleted values', () => {
@@ -147,8 +119,7 @@ describe('BigSet', () => {
       sparse.delete(6);
       sparse.delete(2);
       const union = sparse.union(new Set([ 7, 8, 9, 2 ]));
-      expect([ ...union ]).toEqual([ 1, 3, 4, 5, 7, 8, 9, 2 ]);
-      expect(getChunkSizes(union)).toEqual([ 3, 4, 1 ]);
+      expect(getChunkKeys(union)).toEqual([[ 1, 3, 4 ], [ 5, 7, 8, 9 ], [ 2 ]]);
       expect([ ...sparse ]).toEqual([ 1, 3, 4, 5 ]);
     });
   });

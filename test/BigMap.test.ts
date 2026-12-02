@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/no-array-for-each -- The rule takes forEach of the collections for that of arrays. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';

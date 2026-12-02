@@ -232,7 +232,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
   private replaceChunks(index: number, count: number, ...replacements: TChunk[]): void {
     this.chunks.splice(index, count, ...replacements);
     this.firstChunk = this.chunks[0];
-    if (replacements.length > 0 && index + replacements.length === this.chunks.length) {
+    if (this.chunks.at(-1) === replacements.at(-1)) {
       // The last chunk is a new one, from which no keys have been deleted.
       this.lastChunkCapacity = this.maxChunkSize;
     }

@@ -36,18 +36,66 @@ set.add('a'); // true, as 'a' was absent
 set.add('a'); // false
 set.has('a'); // true
 set.size; // 1
+set.delete('a'); // true, as 'a' was present
 
 const map = new BigMap<number, string>();
 map.set(1, 'a');
 map.get(1); // 'a'
 map.has(2); // false
+map.getOrInsert(2, 'b'); // 'b'
+[ ...map ]; // [[ 1, 'a' ], [ 2, 'b' ]]
 
 const record = new BigRecord<number>();
 record.set('a', 1);
 record.get('a'); // 1
+for (const [ key, value ] of record) {
+  record.delete(key);
+}
 ```
 
 Each constructor optionally takes the number of entries after which a next chunk is started.
+
+### Methods
+
+The collections have the methods of their native counterparts:
+
+* `BigSet`: `add`, `has`, `delete`, `clear`, `size`, `values`, `keys`, `entries`, `forEach`,
+  `union`, `intersection`, `difference`, `symmetricDifference`, `isSubsetOf`, `isSupersetOf`, and `isDisjointFrom`.
+* `BigMap` and `BigRecord`: `get`, `set`, `has`, `delete`, `clear`, `size`, `getOrInsert`, `getOrInsertComputed`,
+  `keys`, `values`, `entries`, and `forEach`.
+
+All of them are iterable.
+They differ from their native counterparts in the following:
+
+* `add` returns whether the value was absent, and `set` returns nothing, instead of the collection.
+* The methods of `BigSet` that combine sets return a `BigSet`. They take any set-like object, such as a native `Set` or a `BigSet`.
+* `BigRecord` has the methods of a map, as plain objects have none.
+
+### Iteration order
+
+`BigSet` and `BigMap` iterate in insertion order, like a native `Set` and `Map`.
+They may be changed while iterating, with the same result as their native counterparts:
+entries that are deleted before they are reached are not visited, and entries that are added are.
+
+`BigRecord` does the same, with the exceptions of plain objects:
+keys that are array indexes, such as `'12'`, can come before other keys,
+and entries that are added while iterating are not necessarily visited.
+
+### Deletions
+
+A deleted entry may keep its room in the native collection that held it.
+For example, a native `Set` in V8 that reached its 2^24 values throws on adding a value,
+until more than half of its values are deleted.
+So each chunk takes as many insertions as it has room for, also when entries are deleted from it,
+and the collections reclaim the room of deleted entries themselves:
+a chunk is removed once it is empty, and neighboring chunks that fit together in half a chunk are merged into a new one.
+This bounds the number of chunks to about four times the number that the entries need,
+at an amortized constant cost per deletion.
+
+A chunk is not merged while an iteration is within it.
+As an iterator that is not consumed to its end can not be told from one that is paused,
+it keeps one chunk from being merged for as long as that chunk holds entries,
+unless it is closed, which `for...of` does on `break`.
 
 ## Performance
 

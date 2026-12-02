@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BigMap } from '../lib/BigMap.js';
-import { BigRecord } from '../lib/BigRecord.js';
+import type { BigRecord } from '../lib/BigRecord.js';
 import type { BigSet } from '../lib/BigSet.js';
-import { getChunkKeys, LimitedBigMap, LimitedBigSet } from './chunkedCollections.js';
+import { getChunkKeys, LimitedBigMap, LimitedBigRecord, LimitedBigSet } from './chunkedCollections.js';
 
 type Collection = BigSet<string> | BigMap<string, number> | BigRecord<number>;
 type CollectionFactory = (maxChunkSize?: number) => [ Collection, (key: string) => void ];
@@ -17,7 +17,7 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
     return [ map, key => map.set(key, 0) ];
   } },
   { name: 'BigRecord', createCollection: (maxChunkSize) => {
-    const record = new BigRecord<number>(maxChunkSize);
+    const record = new LimitedBigRecord<number>(maxChunkSize);
     return [ record, key => record.set(key, 0) ];
   } },
 ])('$name', ({ createCollection }) => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { BigMap } from '../lib/BigMap.js';
-import { BigRecord } from '../lib/BigRecord.js';
+import type { BigRecord } from '../lib/BigRecord.js';
 import type { BigSet } from '../lib/BigSet.js';
-import { LimitedBigMap, LimitedBigSet } from './chunkedCollections.js';
+import { LimitedBigMap, LimitedBigRecord, LimitedBigSet } from './chunkedCollections.js';
 
 /**
  * Create a seeded random number generator (mulberry32), so failures are reproducible.
@@ -147,7 +147,7 @@ describe.each(<{ name: string; createSubject: (maxChunkSize: number) => ISubject
   },
   {
     name: 'BigRecord',
-    createSubject: maxChunkSize => createMapSubject(new BigRecord(maxChunkSize)),
+    createSubject: maxChunkSize => createMapSubject(new LimitedBigRecord(maxChunkSize)),
     // Like plain objects, records do not necessarily visit keys that are inserted while iterating.
     insertWhileIterating: false,
   },

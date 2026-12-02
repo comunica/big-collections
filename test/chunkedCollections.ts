@@ -1,6 +1,8 @@
 import { BigMap } from '../lib/BigMap.js';
+import { BigRecord } from '../lib/BigRecord.js';
 import { BigSet } from '../lib/BigSet.js';
 import type { ChunkedCollection, IChunk } from '../lib/ChunkedCollection.js';
+import type { RecordChunk } from '../lib/RecordChunk.js';
 
 /**
  * @param collection A chunked collection.
@@ -12,41 +14,23 @@ export function getChunkKeys(collection: ChunkedCollection<any, any, IChunk<any,
 }
 
 /**
- * A Set that takes a limited number of insertions, as a native Set does at its maximum size:
- * a deleted value keeps its room.
+ * Let a chunk take a limited number of insertions, as a native Set or Map does at its maximum size: a deleted key
+ * keeps its room. Plain objects have no such limit, but BigRecord counts insertions with its own copy of that code.
+ * @param chunk The chunk to limit.
+ * @param insert The name of the method that inserts a key into the chunk.
+ * @param max The number of insertions after which the chunk throws.
+ * @return The given chunk.
  */
-class LimitedSet<TValue> extends Set<TValue> {
-  private insertionCount = 0;
-
-  public constructor(private readonly maxInsertionCount: number) {
-    super();
-  }
-
-  public override add(value: TValue): this {
-    if (!this.has(value) && ++this.insertionCount > this.maxInsertionCount) {
-      throw new RangeError('Set maximum size exceeded');
+function limitInsertions<TChunk extends IChunk<any, any>>(chunk: TChunk, insert: 'add' | 'set', max: number): TChunk {
+  const insertKey = <(key: unknown, value: unknown) => void> (<any> chunk)[insert].bind(chunk);
+  let insertionCount = 0;
+  (<any> chunk)[insert] = (key: unknown, value: unknown): void => {
+    if (!chunk.has(key) && ++insertionCount > max) {
+      throw new RangeError('Maximum size exceeded');
     }
-    return super.add(value);
-  }
-}
-
-/**
- * A Map that takes a limited number of insertions, as a native Map does at its maximum size:
- * a deleted key keeps its room.
- */
-class LimitedMap<TKey, TValue> extends Map<TKey, TValue> {
-  private insertionCount = 0;
-
-  public constructor(private readonly maxInsertionCount: number) {
-    super();
-  }
-
-  public override set(key: TKey, value: TValue): this {
-    if (!this.has(key) && ++this.insertionCount > this.maxInsertionCount) {
-      throw new RangeError('Map maximum size exceeded');
-    }
-    return super.set(key, value);
-  }
+    insertKey(key, value);
+  };
+  return chunk;
 }
 
 /**
@@ -54,7 +38,7 @@ class LimitedMap<TKey, TValue> extends Map<TKey, TValue> {
  */
 export class LimitedBigSet<TValue> extends BigSet<TValue> {
   protected override createChunk(): Set<TValue> {
-    return new LimitedSet(this.maxChunkSize);
+    return limitInsertions(super.createChunk(), 'add', this.maxChunkSize);
   }
 }
 
@@ -63,6 +47,15 @@ export class LimitedBigSet<TValue> extends BigSet<TValue> {
  */
 export class LimitedBigMap<TKey, TValue> extends BigMap<TKey, TValue> {
   protected override createChunk(): Map<TKey, TValue> {
-    return new LimitedMap(this.maxChunkSize);
+    return limitInsertions(super.createChunk(), 'set', this.maxChunkSize);
+  }
+}
+
+/**
+ * A BigRecord of which a chunk throws when it gets more insertions than the maximum chunk size.
+ */
+export class LimitedBigRecord<TValue> extends BigRecord<TValue> {
+  protected override createChunk(): RecordChunk<TValue> {
+    return limitInsertions(super.createChunk(), 'set', this.maxChunkSize);
   }
 }

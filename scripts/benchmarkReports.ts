@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestBenchmarkTask } from 'vitest';
 import type { JsonAssertionResult } from 'vitest/node';
@@ -84,13 +84,20 @@ export function getAverageMeanRelativeToNative(runs: IBenchmarkRuns): number | u
 }
 
 /**
+ * Format the relative margin of error of a benchmark.
+ * @param latency The latency of a run of the benchmark.
+ * @return The margin as a percentage, such as `±1.0%`.
+ */
+export function formatRelativeMarginOfError(latency: BenchmarkLatency): string {
+  return `±${latency.rme.toFixed(1)}%`;
+}
+
+/**
  * Read the reports of Vitest's JSON reporter in a directory.
- * A run that could not run writes no report, which marks its benchmarks as missing.
  * @param directory The directory that holds one report per run.
- * @return The reports, or none if the directory does not exist.
+ * @return The reports.
  */
 export function readBenchmarkReports(directory: string): IBenchmarkReport[] {
-  return existsSync(directory) ?
-    readdirSync(directory).map(file => JSON.parse(readFileSync(join(directory, file), 'utf8')) as IBenchmarkReport) :
-      [];
+  return readdirSync(directory)
+    .map(file => JSON.parse(readFileSync(join(directory, file), 'utf8')) as IBenchmarkReport);
 }

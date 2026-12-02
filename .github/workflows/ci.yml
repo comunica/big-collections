@@ -2,8 +2,8 @@ name: CI
 on: [push, pull_request]
 
 env:
-  # The directory of the gh-pages branch that holds the benchmark history of main, which GitHub Pages serves as charts.
-  BENCHMARK_HISTORY_DIRECTORY: benchmarks
+  # The Node.js version of the jobs that run on a single version.
+  NODE_VERSION: 26.x
 
 jobs:
 
@@ -17,7 +17,7 @@ jobs:
           key: ${{ runner.os }}-lint-modules-${{ hashFiles('**/yarn.lock') }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.x
+          node-version: ${{ env.NODE_VERSION }}
       - run: yarn install
       - run: yarn run lint
 
@@ -91,7 +91,7 @@ jobs:
           echo "sha=$(git -C base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.x
+          node-version: ${{ env.NODE_VERSION }}
           cache: yarn
           cache-dependency-path: head/yarn.lock
       # Benchmarks run on the TypeScript sources, so the build of the prepare script is skipped.
@@ -118,9 +118,7 @@ jobs:
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node head/scripts/compareBenchmarks.ts benchmarks/head benchmarks/base "$HEAD_SHA" "$BASE_SHA" \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/$BENCHMARK_HISTORY_DIRECTORY/" \
-            > comparison-comment.md
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
           echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt
           cat comparison-comment.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -150,7 +148,7 @@ jobs:
         uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.x
+          node-version: ${{ env.NODE_VERSION }}
           cache: yarn
       - name: Install dependencies
         run: yarn install --frozen-lockfile --ignore-scripts
@@ -169,6 +167,7 @@ jobs:
           output-file-path: ${{ runner.temp }}/benchmark-history.json
           github-token: ${{ secrets.GITHUB_TOKEN }}
           auto-push: true
-          benchmark-data-dir-path: ${{ env.BENCHMARK_HISTORY_DIRECTORY }}
+          # GitHub Pages serves the charts of this directory, to which scripts/compareBenchmarks.ts links.
+          benchmark-data-dir-path: benchmarks
           comment-always: true
           summary-always: true

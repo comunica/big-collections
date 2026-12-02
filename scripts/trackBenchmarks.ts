@@ -1,5 +1,6 @@
 import type { IBenchmarkReport } from './benchmarkReports.ts';
 import {
+  formatRelativeMarginOfError,
   getAverageMeanRelativeToNative,
   getFastest,
   getRunsByName,
@@ -16,8 +17,8 @@ export interface IBenchmarkHistoryEntry {
   range?: string;
 }
 
-// Rounds a value, so the commit comments of github-action-benchmark show no floating-point noise.
-function round(value: number): number {
+// Rounds away floating-point noise, which the commit comments of github-action-benchmark would show.
+function roundToThousandths(value: number): number {
   return Number(value.toFixed(3));
 }
 
@@ -31,13 +32,14 @@ function round(value: number): number {
 export function createBenchmarkHistoryEntries(reports: IBenchmarkReport[]): IBenchmarkHistoryEntry[] {
   return [ ...getRunsByName(reports) ].flatMap(([ name, runs ]) => {
     const fastest = getFastest(runs);
-    const relativeToNative = getAverageMeanRelativeToNative(runs);
-    return [
-      { name, unit: 'ms', value: round(fastest.mean), range: `±${fastest.rme.toFixed(1)}%` },
-      ...relativeToNative === undefined ?
-          [] :
-          [{ name: `${name} relative to native`, unit: '× native', value: round(relativeToNative) }],
+    const entries: IBenchmarkHistoryEntry[] = [
+      { name, unit: 'ms', value: roundToThousandths(fastest.mean), range: formatRelativeMarginOfError(fastest) },
     ];
+    const relativeToNative = getAverageMeanRelativeToNative(runs);
+    if (relativeToNative !== undefined) {
+      entries.push({ name: `${name} relative to native`, unit: '× native', value: roundToThousandths(relativeToNative) });
+    }
+    return entries;
   });
 }
 

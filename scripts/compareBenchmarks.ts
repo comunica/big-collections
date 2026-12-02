@@ -1,10 +1,15 @@
+import { existsSync } from 'node:fs';
 import type { BenchmarkLatency, IBenchmarkReport } from './benchmarkReports.ts';
 import {
+  formatRelativeMarginOfError,
   getAverageMeanRelativeToNative,
   getFastest,
   getRunsByName,
   readBenchmarkReports,
 } from './benchmarkReports.ts';
+
+// The charts of the benchmarks over the history of the main branch, which the CI publishes on GitHub Pages.
+const BENCHMARK_HISTORY_URL = 'https://comunica.github.io/big-collections/benchmarks/';
 
 /**
  * The commits and CI run that a comparison is made for.
@@ -13,8 +18,6 @@ export interface IComparisonContext {
   headSha: string;
   baseSha: string;
   runUrl: string;
-  // The charts of the benchmarks over the history of the main branch.
-  historyUrl: string;
 }
 
 function formatRow(cells: string[]): string {
@@ -22,7 +25,7 @@ function formatRow(cells: string[]): string {
 }
 
 function formatLatency(latency: BenchmarkLatency | undefined): string {
-  return latency ? `\`${latency.mean.toFixed(1)}\` ms ±${latency.rme.toFixed(1)}%` : 'missing';
+  return latency ? `\`${latency.mean.toFixed(1)}\` ms ${formatRelativeMarginOfError(latency)}` : 'missing';
 }
 
 function formatRatio(head: number | undefined, base: number | undefined): string {
@@ -79,18 +82,20 @@ export function renderBenchmarkComparison(
     formatRow(header.map(() => '-')),
     ...rows,
     '',
-    `Measured by [this CI run](${context.runUrl}). See [the history on main](${context.historyUrl}).`,
+    `Measured by [this CI run](${context.runUrl}). See [the history on main](${BENCHMARK_HISTORY_URL}).`,
     '',
   ].join('\n');
 }
 
-// Usage: node scripts/compareBenchmarks.ts
-//   <head reports dir> <base reports dir> <head sha> <base sha> <run URL> <history URL>
+// Usage: node scripts/compareBenchmarks.ts <head reports dir> <base reports dir> <head sha> <base sha> <run URL>
 if (import.meta.main) {
-  const [ headDirectory, baseDirectory, headSha, baseSha, runUrl, historyUrl ] = process.argv.slice(2);
+  const [ headDirectory, baseDirectory, headSha, baseSha, runUrl ] = process.argv.slice(2);
+  // A side of which no run succeeded has no directory, which marks its benchmarks as missing.
+  const readReportsIfAny = (directory: string): IBenchmarkReport[] =>
+    existsSync(directory) ? readBenchmarkReports(directory) : [];
   process.stdout.write(renderBenchmarkComparison(
-    readBenchmarkReports(headDirectory),
-    readBenchmarkReports(baseDirectory),
-    { headSha, baseSha, runUrl, historyUrl },
+    readReportsIfAny(headDirectory),
+    readReportsIfAny(baseDirectory),
+    { headSha, baseSha, runUrl },
   ));
 }

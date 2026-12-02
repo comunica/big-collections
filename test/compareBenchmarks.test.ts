@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderBenchmarkComparison } from '../scripts/compareBenchmarks.js';
 import { createBenchmarkReport } from './createBenchmarkReport.js';
 
-const context = {
-  headSha: 'head',
-  baseSha: 'base',
-  runUrl: 'https://example.org/run',
-  historyUrl: 'https://example.org/history',
-};
+const context = { headSha: 'head', baseSha: 'base', runUrl: 'https://example.org/run' };
 
 describe('renderBenchmarkComparison', () => {
   it('compares the fastest runs of both sides, and their average relative to the native benchmark', () => {
@@ -34,7 +29,7 @@ Times are the mean per iteration and its relative margin of error, of the fastes
 | \`1k keys > set > new set\` | \`1.0\` ms ±1.0% | missing |  |  |
 | \`1k keys > set > removed set\` | missing | \`1.0\` ms ±1.0% |  |  |
 
-Measured by [this CI run](https://example.org/run). See [the history on main](https://example.org/history).
+Measured by [this CI run](https://example.org/run). See [the history on main](https://comunica.github.io/big-collections/benchmarks/).
 `);
   });
 

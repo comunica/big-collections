@@ -3,6 +3,7 @@
 [![Build status](https://github.com/comunica/big-collections/workflows/CI/badge.svg)](https://github.com/comunica/big-collections/actions?query=workflow%3ACI)
 [![Coverage Status](https://coveralls.io/repos/github/comunica/big-collections/badge.svg?branch=main)](https://coveralls.io/github/comunica/big-collections?branch=main)
 [![npm version](https://badge.fury.io/js/big-collections.svg)](https://www.npmjs.com/package/big-collections)
+[![Benchmarks](https://img.shields.io/badge/benchmarks-main-blue)](https://comunica.github.io/big-collections/benchmarks/)
 
 Sets, maps, and records that hold more entries than their native JavaScript counterparts.
 
@@ -66,7 +67,8 @@ with the factor relative to native and the relative margin of error:
 
 The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
 
-CI comments on each pull request how it changes these benchmarks compared to its base.
+CI comments on each pull request how it changes these benchmarks compared to its base,
+and charts them over [the history of `main`](https://comunica.github.io/big-collections/benchmarks/).
 
 ## License
 

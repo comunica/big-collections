@@ -1,5 +1,10 @@
 name: CI
 on: [push, pull_request]
+
+env:
+  # The directory of the gh-pages branch that holds the benchmark history of main, which GitHub Pages serves as charts.
+  BENCHMARK_HISTORY_DIRECTORY: benchmarks
+
 jobs:
 
   lint:
@@ -113,7 +118,9 @@ jobs:
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node head/scripts/compareBenchmarks.ts benchmarks/head benchmarks/base "$HEAD_SHA" "$BASE_SHA" \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > comparison-comment.md
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/$BENCHMARK_HISTORY_DIRECTORY/" \
+            > comparison-comment.md
           echo "$PULL_REQUEST_NUMBER" > comparison-pull-request.txt
           cat comparison-comment.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -122,3 +129,46 @@ jobs:
           path: |
             comparison-comment.md
             comparison-pull-request.txt
+
+  performance-history:
+    name: Performance history
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - lint
+      - test
+    runs-on: ubuntu-latest
+    # Two runs of the benchmarks take about 7 minutes.
+    timeout-minutes: 20
+    # Queues the runs, as each one pushes to the gh-pages branch.
+    concurrency:
+      group: performance-history
+    permissions:
+      # Pushes the history to the gh-pages branch and comments the results on the commit.
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: yarn
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+      # Writes outside the checkout, as storing the history switches it to the gh-pages branch.
+      - name: Run benchmarks
+        run: |
+          for run in 1 2; do
+            yarn run bench --reporter=json --outputFile="$RUNNER_TEMP/benchmarks/$run.json"
+          done
+          node scripts/trackBenchmarks.ts "$RUNNER_TEMP/benchmarks" > "$RUNNER_TEMP/benchmark-history.json"
+      - name: Store the benchmark history
+        uses: benchmark-action/github-action-benchmark@v1
+        with:
+          name: Benchmarks
+          tool: customSmallerIsBetter
+          output-file-path: ${{ runner.temp }}/benchmark-history.json
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          benchmark-data-dir-path: ${{ env.BENCHMARK_HISTORY_DIRECTORY }}
+          comment-always: true
+          summary-always: true

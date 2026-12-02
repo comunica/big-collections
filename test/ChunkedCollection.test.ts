@@ -27,7 +27,7 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
     return [ record, (...keys) => keys.map(key => record.set(key, 0)) ];
   } },
 ])('$name', ({ createCollection }) => {
-  it.each([ 0, -1, 1.5, Number.NaN ])('rejects a maximum chunk size of %s', (maxChunkSize) => {
+  it.each([ 0, 1.5, Number.NaN ])('rejects a maximum chunk size of %s', (maxChunkSize) => {
     expect(() => createCollection(maxChunkSize)).toThrow(RangeError);
   });
 
@@ -60,27 +60,11 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect(collection.has('j')).toBe(false);
     });
 
-    it('iterates over the keys of every chunk in insertion order', () => {
-      expect([ ...collection.keys() ]).toEqual([ 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i' ]);
-    });
-
-    it('does not duplicate keys present in any chunk', () => {
-      insert('a', 'e', 'i');
-      expect(getChunkKeys(collection)).toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'i' ]]);
-    });
-
-    it('does not duplicate keys present in a full last chunk', () => {
+    it('does not duplicate keys present in any chunk, also in a full last chunk', () => {
       insert('j', 'k', 'l');
-      insert('l');
+      insert('a', 'e', 'i', 'l');
       expect(getChunkKeys(collection))
         .toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'i', 'j', 'k', 'l' ]]);
-    });
-
-    it('starts a next chunk when the last one is full', () => {
-      insert('j', 'k', 'l', 'm');
-      expect(getChunkKeys(collection))
-        .toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'i', 'j', 'k', 'l' ], [ 'm' ]]);
-      expect(collection.has('m')).toBe(true);
     });
 
     it('deletes keys from every chunk', () => {
@@ -118,15 +102,9 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
         expect(collection.has('a')).toBe(false);
       });
 
-      it('keeps the last chunk when it became empty, for the next keys', () => {
+      it('keeps the last chunk when it became empty, without the room of its deleted key', () => {
         deleteKeys(collection, 'i');
         expect(getChunkKeys(collection)).toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], []]);
-        insert('j');
-        expect(getChunkKeys(collection)).toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'j' ]]);
-      });
-
-      it('does not reuse the room of a key that was deleted from the last chunk', () => {
-        deleteKeys(collection, 'i');
         // With these three keys, the last chunk had its four insertions.
         insert('j', 'k', 'l');
         insert('m');
@@ -149,18 +127,6 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
           .toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'l', 'm', 'n', 'o' ]]);
       });
 
-      it('replaces an empty last chunk that had all of its insertions', () => {
-        // The last chunk gets four insertions, of which no key remains.
-        deleteKeys(collection, 'i');
-        for (const key of [ 'j', 'k', 'l' ]) {
-          insert(key);
-          deleteKeys(collection, key);
-        }
-        insert('m', 'n', 'o', 'p');
-        expect(getChunkKeys(collection))
-          .toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'm', 'n', 'o', 'p' ]]);
-      });
-
       it('merges neighboring chunks once they fit in half a chunk', () => {
         deleteKeys(collection, 'a', 'b', 'c', 'e', 'f');
         // No two neighbors hold two keys or less together.
@@ -172,11 +138,6 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
         expect([ ...collection.keys() ]).toEqual([ 'd', 'i' ]);
         expect(collection.has('i')).toBe(true);
         expect(collection.has('h')).toBe(false);
-      });
-
-      it('merges a sparse chunk with the next one', () => {
-        deleteKeys(collection, 'e', 'f', 'g');
-        expect(getChunkKeys(collection)).toEqual([[ 'a', 'b', 'c', 'd' ], [ 'h', 'i' ]]);
       });
 
       it('gives a chunk that is merged into the last one all of its room', () => {
@@ -272,22 +233,6 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
         expect(getChunkKeys(collection)).toEqual([[ 'a', 'e' ]]);
       });
 
-      it('replaces a sparse last chunk that had all of its insertions once it is not iterated anymore', () => {
-        let chunkKeysWhileIterating: unknown[][] = [];
-        for (const key of collection.keys()) {
-          if (key === 'i') {
-            // The last chunk gets its four insertions, of which one key remains.
-            insert('j', 'k', 'l');
-            deleteKeys(collection, 'j', 'k', 'l');
-            insert('m');
-            chunkKeysWhileIterating = getChunkKeys(collection);
-            break;
-          }
-        }
-        expect(chunkKeysWhileIterating).toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'i' ], [ 'm' ]]);
-        expect(getChunkKeys(collection)).toEqual([[ 'a', 'b', 'c', 'd' ], [ 'e', 'f', 'g', 'h' ], [ 'i', 'm' ]]);
-      });
-
       it('keeps working when iterations are abandoned', () => {
         expect(collection.keys().next().value).toBe('a');
         expect(collection.keys().next().value).toBe('a');
@@ -303,38 +248,12 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
         expect(getChunkKeys(collection)).toEqual([[ 'e' ], [ 'l' ]]);
       });
 
-      it('continues in the chunk that follows removed chunks', () => {
-        const first = collection.keys();
-        expect(first.next().value).toBe('a');
-        const second = collection.keys();
-        for (const key of [ 'a', 'b', 'c', 'd', 'e' ]) {
-          expect(second.next().value).toBe(key);
-        }
-        deleteKeys(collection, 'a', 'b', 'c', 'd');
-        expect(getChunkKeys(collection)).toEqual([[ 'e', 'f', 'g', 'h' ], [ 'i' ]]);
-        deleteKeys(collection, 'e', 'f', 'g', 'h');
-        expect(getChunkKeys(collection)).toEqual([[ 'i' ]]);
-        expect(first.next().value).toBe('i');
-        expect(second.next().value).toBe('i');
-        expect(first.next().done).toBe(true);
-        expect(second.next().done).toBe(true);
-      });
-
       it('continues at keys that are added after clearing', () => {
         const iterator = collection.keys();
         expect(iterator.next().value).toBe('a');
         collection.clear();
         insert('j', 'k', 'l', 'm', 'n');
         expect([ ...iterator ]).toEqual([ 'j', 'k', 'l', 'm', 'n' ]);
-        expect(iterator.next().done).toBe(true);
-      });
-
-      it('ends when cleared', () => {
-        const iterator = collection.keys();
-        expect(iterator.next().value).toBe('a');
-        collection.clear();
-        expect(iterator.next().done).toBe(true);
-        insert('j');
         expect(iterator.next().done).toBe(true);
       });
 

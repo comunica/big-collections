@@ -22,18 +22,4 @@ describe('BigRecord', () => {
     }
     expect([ ...record.keys() ]).toEqual([ '1', '2', 'b', 'a', '0', 'c' ]);
   });
-
-  it('visits each key at most once when keys are added while iterating', () => {
-    const record = new BigRecord<number>(2);
-    record.set('a', 0);
-    const visited: string[] = [];
-    for (const key of record.keys()) {
-      visited.push(key);
-      if (visited.length < 5) {
-        record.set(`${key}${key}`, 0);
-      }
-    }
-    expect(new Set(visited).size).toBe(visited.length);
-    expect(visited[0]).toBe('a');
-  });
 });

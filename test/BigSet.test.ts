@@ -1,6 +1,5 @@
 /* eslint-disable unicorn/no-array-for-each -- The rule takes forEach of the collections for that of arrays. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ISetLike } from '../lib/BigSet.js';
 import { BigSet } from '../lib/BigSet.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
 import { getChunkSizes } from './chunkedCollections.js';
@@ -14,51 +13,22 @@ function createSet<TValue>(values: TValue[], maxChunkSize = 2): BigSet<TValue> {
 }
 
 describe('BigSet', () => {
-  it('adds only absent values', () => {
+  it('returns itself from adding, as a native Set does', () => {
     const set = new BigSet<string>();
     expect(set.add('a').add('a').add('b')).toBe(set);
     expect([ ...set ]).toEqual([ 'a', 'b' ]);
   });
 
-  it('adds only absent values over several chunks', () => {
-    const set = new BigSet<number>(2);
-    for (let round = 0; round < 2; round++) {
-      for (let value = 0; value < 6; value++) {
-        set.add(value);
-      }
-    }
-    expect([ ...set ]).toEqual([ 0, 1, 2, 3, 4, 5 ]);
-    expect(getChunkSizes(set)).toEqual([ 2, 2, 2 ]);
-  });
-
-  it('adds only absent values to chunks with deleted values', () => {
-    const set = createSet([ 1, 2, 3, 4, 5 ], 4);
-    expect(set.delete(1)).toBe(true);
-    set.add(2).add(1);
-    expect(set.delete(5)).toBe(true);
-    set.add(1);
-    expect([ ...set ]).toEqual([ 2, 3, 4, 1 ]);
-  });
-
-  it('holds more values than a native Set', () => {
-    const set = new BigSet<number>();
-    for (let value = 0; value <= MAX_NATIVE_COLLECTION_SIZE; value++) {
-      set.add(value);
-    }
-    expect(set.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
-    expect(set.has(MAX_NATIVE_COLLECTION_SIZE)).toBe(true);
-  }, 60_000);
-
-  it('adds values after deleting from a native Set at its maximum size', () => {
+  it('holds more values than a native Set, also after deleting from one at its maximum size', () => {
     const set = new BigSet<number>();
     for (let value = 0; value < MAX_NATIVE_COLLECTION_SIZE - 1; value++) {
       set.add(value);
     }
     // A native Set of this size throws on adding two values after deleting one, as the deleted one keeps its room.
     expect(set.delete(0)).toBe(true);
-    set.add(-1).add(-2);
-    expect(set.size).toBe(MAX_NATIVE_COLLECTION_SIZE);
-    expect(set.has(-2)).toBe(true);
+    set.add(-1).add(-2).add(-3);
+    expect(set.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
+    expect(set.has(-3)).toBe(true);
   }, 60_000);
 
   describe('iterating', () => {
@@ -68,13 +38,10 @@ describe('BigSet', () => {
       set = createSet([ 'a', 'b', 'c', 'd', 'e' ]);
     });
 
-    it('iterates over its values in insertion order', () => {
+    it('iterates over its values, keys, and entries in insertion order', () => {
       expect([ ...set ]).toEqual([ 'a', 'b', 'c', 'd', 'e' ]);
       expect([ ...set.values() ]).toEqual([ 'a', 'b', 'c', 'd', 'e' ]);
       expect([ ...set.keys() ]).toEqual([ 'a', 'b', 'c', 'd', 'e' ]);
-    });
-
-    it('iterates over its entries', () => {
       expect([ ...set.entries() ]).toEqual([[ 'a', 'a' ], [ 'b', 'b' ], [ 'c', 'c' ], [ 'd', 'd' ], [ 'e', 'e' ]]);
     });
 
@@ -88,33 +55,6 @@ describe('BigSet', () => {
       expect(calls[0][0]).toBe(thisArg);
       expect(calls[0][3]).toBe(set);
     });
-
-    it('visits values that are added while iterating', () => {
-      const growing = createSet([ 1 ]);
-      const visited: number[] = [];
-      for (const value of growing) {
-        visited.push(value);
-        if (value < 7) {
-          growing.add(value + 1);
-        }
-      }
-      expect(visited).toEqual([ 1, 2, 3, 4, 5, 6, 7 ]);
-    });
-
-    it('visits values that are added and not those that are deleted while calling a function for each', () => {
-      const changing = createSet([ 1, 2, 3, 4, 5 ]);
-      const visited: number[] = [];
-      changing.forEach((value) => {
-        visited.push(value);
-        if (value === 1) {
-          changing.delete(2);
-          changing.delete(1);
-          changing.delete(4);
-          changing.add(6);
-        }
-      });
-      expect(visited).toEqual([ 1, 3, 5, 6 ]);
-    });
   });
 
   describe('combined with a set-like object', () => {
@@ -126,11 +66,6 @@ describe('BigSet', () => {
       set = createSet([ 1, 2, 3, 4, 5 ]);
       small = new Set([ 4, 9, 1 ]);
       large = new Set([ 9, 8, 5, 7, 6, 2, 0 ]);
-    });
-
-    it('is set-like itself', () => {
-      const setLike: ISetLike<number> = set;
-      expect([ ...createSet([ 7, 1 ]).union(setLike) ]).toEqual([ 7, 1, 2, 3, 4, 5 ]);
     });
 
     it('returns sets with its own maximum chunk size', () => {

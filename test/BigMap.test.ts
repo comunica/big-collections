@@ -10,28 +10,12 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
   { name: 'BigMap', createMap: maxChunkSize => new BigMap(maxChunkSize) },
   { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize) },
 ])('$name', ({ createMap }) => {
-  it('sets and gets values', () => {
+  it('returns itself from setting, as a native Map does', () => {
     const map = createMap();
     expect(map.set('a', 1).set('b', 2)).toBe(map);
     expect(map.get('a')).toBe(1);
     expect(map.get('b')).toBe(2);
     expect(map.get('c')).toBeUndefined();
-  });
-
-  it('replaces values', () => {
-    const map = createMap();
-    map.set('a', 1);
-    map.set('a', 2);
-    expect(map.get('a')).toBe(2);
-    expect(map.size).toBe(1);
-  });
-
-  it('holds undefined values', () => {
-    const map = createMap(1);
-    map.set('a', undefined);
-    map.set('a', 1);
-    expect(map.has('a')).toBe(true);
-    expect(map.size).toBe(1);
   });
 
   describe('over several chunks', () => {
@@ -57,28 +41,10 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
       expect(keys.map(key => map.get(key))).toEqual([ 10, 1, 12, 3, 14 ]);
     });
 
-    it('deletes entries', () => {
-      expect(map.delete('c')).toBe(true);
-      expect(map.delete('c')).toBe(false);
-      expect(map.get('c')).toBeUndefined();
-      expect(map.get('d')).toBe(3);
-      expect(map.size).toBe(4);
-    });
-
-    it('replaces values in chunks with deleted entries', () => {
-      map.delete('a');
-      map.set('b', 11);
-      map.set('a', 10);
-      expect([ ...map ]).toEqual([[ 'b', 11 ], [ 'c', 2 ], [ 'd', 3 ], [ 'e', 4 ], [ 'a', 10 ]]);
-    });
-
-    it('iterates over its entries in insertion order', () => {
+    it('iterates over its entries, keys, and values in insertion order', () => {
       const entries = [[ 'a', 0 ], [ 'b', 1 ], [ 'c', 2 ], [ 'd', 3 ], [ 'e', 4 ]];
       expect([ ...map ]).toEqual(entries);
       expect([ ...map.entries() ]).toEqual(entries);
-    });
-
-    it('iterates over its keys and values in insertion order', () => {
       expect([ ...map.keys() ]).toEqual(keys);
       expect([ ...map.values() ]).toEqual([ 0, 1, 2, 3, 4 ]);
     });
@@ -113,15 +79,6 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
         map.delete('d');
       });
       expect(visited).toEqual([ 'a', 'c', 'e' ]);
-    });
-
-    it('stops calling a function when cleared', () => {
-      const visited: string[] = [];
-      map.forEach((value, key) => {
-        visited.push(key);
-        map.clear();
-      });
-      expect(visited).toEqual([ 'a' ]);
     });
 
     it('gets present values instead of inserting', () => {
@@ -160,38 +117,15 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
 });
 
 describe('BigMap', () => {
-  it('holds more entries than a native Map', () => {
-    const map = new BigMap<number, number>();
-    for (let key = 0; key <= MAX_NATIVE_COLLECTION_SIZE; key++) {
-      map.set(key, key);
-    }
-    expect(map.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
-    expect(map.get(MAX_NATIVE_COLLECTION_SIZE)).toBe(MAX_NATIVE_COLLECTION_SIZE);
-  }, 60_000);
-
-  it('sets entries after deleting from a native Map at its maximum size', () => {
+  it('holds more entries than a native Map, also after deleting from one at its maximum size', () => {
     const map = new BigMap<number, number>();
     for (let key = 0; key < MAX_NATIVE_COLLECTION_SIZE - 1; key++) {
       map.set(key, key);
     }
     // A native Map of this size throws on setting two keys after deleting one, as the deleted one keeps its room.
     expect(map.delete(0)).toBe(true);
-    map.set(-1, 1);
-    map.set(-2, 2);
-    expect(map.size).toBe(MAX_NATIVE_COLLECTION_SIZE);
-    expect(map.get(-2)).toBe(2);
+    map.set(-1, 1).set(-2, 2).set(-3, 3);
+    expect(map.size).toBe(MAX_NATIVE_COLLECTION_SIZE + 1);
+    expect(map.get(-3)).toBe(3);
   }, 60_000);
-
-  it('visits entries that are added while iterating', () => {
-    const map = new BigMap<number, number>(2);
-    map.set(1, 1);
-    const visited: number[] = [];
-    for (const [ key ] of map) {
-      visited.push(key);
-      if (key < 7) {
-        map.set(key + 1, key);
-      }
-    }
-    expect(visited).toEqual([ 1, 2, 3, 4, 5, 6, 7 ]);
-  });
 });

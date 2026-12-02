@@ -31,12 +31,15 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
   // All chunks in insertion order, of which only the last one takes new keys.
   protected readonly chunks: TChunk[];
   // The size up to which the last chunk takes new keys: the maximum chunk size minus the keys deleted from it.
+  // Counts down
   protected lastChunkCapacity: number;
-  // Neighboring chunks are merged when they fit in half a chunk, which leaves room and amortizes the copying.
+  // Neighboring chunks are merged when they fit in half a chunk, which leaves room and amortizes the copying. 'static'
   private readonly maxMergedSize: number;
   // The number of ongoing iterations within each chunk, which keep the chunk from being merged.
   private readonly pinCounts = new Map<TChunk, number>();
   // For each removed chunk that iterations were within, the chunk at which these continue.
+  // Removal is safe where merging isn't -- a `.clear()` or `.remove()` causing empty would still drop the chunk
+  // NOTE: WeakMap for memory management!
   private readonly successors = new WeakMap<TChunk, TChunk>();
 
   /**

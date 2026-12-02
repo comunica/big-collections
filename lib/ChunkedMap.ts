@@ -12,8 +12,11 @@ export interface IMapChunk<TKey, TValue> extends IChunk<TKey, TValue> {
 /**
  * A map that spreads its entries over chunks, with the methods of a native Map.
  */
-export abstract class ChunkedMap<TKey, TValue, TChunk extends IMapChunk<TKey, TValue>>
-  extends ChunkedCollection<TKey, TValue, TChunk> {
+export abstract class ChunkedMap<
+  TKey,
+  TValue,
+  TChunk extends IMapChunk<TKey, TValue>,
+> extends ChunkedCollection<TKey, TValue, TChunk> {
   /**
    * Get the value of the given key, after setting it to the result of the given function if the key is absent.
    * @param key The key to look up.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { ISetLike } from '../lib/BigSet.js';
 import { BigSet } from '../lib/BigSet.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
@@ -61,7 +61,11 @@ describe('BigSet', () => {
   }, 60_000);
 
   describe('iterating', () => {
-    const set = createSet([ 'a', 'b', 'c', 'd', 'e' ]);
+    let set: BigSet<string>;
+
+    beforeEach(() => {
+      set = createSet([ 'a', 'b', 'c', 'd', 'e' ]);
+    });
 
     it('iterates over its values in insertion order', () => {
       expect([ ...set ]).toEqual([ 'a', 'b', 'c', 'd', 'e' ]);
@@ -113,9 +117,15 @@ describe('BigSet', () => {
   });
 
   describe('combined with a set-like object', () => {
-    const set = createSet([ 1, 2, 3, 4, 5 ]);
-    const small = new Set([ 4, 9, 1 ]);
-    const large = new Set([ 9, 8, 5, 7, 6, 2, 0 ]);
+    let set: BigSet<number>;
+    let small: Set<number>;
+    let large: Set<number>;
+
+    beforeEach(() => {
+      set = createSet([ 1, 2, 3, 4, 5 ]);
+      small = new Set([ 4, 9, 1 ]);
+      large = new Set([ 9, 8, 5, 7, 6, 2, 0 ]);
+    });
 
     it('is set-like itself', () => {
       const setLike: ISetLike<number> = set;

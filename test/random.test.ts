@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BigMap } from '../lib/BigMap.js';
+import type { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
-import { BigSet } from '../lib/BigSet.js';
+import type { BigSet } from '../lib/BigSet.js';
+import { getChunkSizes, LimitedBigMap, LimitedBigSet } from './chunkedCollections.js';
 
 /**
  * Create a seeded random number generator (mulberry32), so failures are reproducible.
@@ -18,74 +19,44 @@ function createRandom(seed: number): (below: number) => number {
   };
 }
 
-// The number of insertions that each chunk below takes, as native chunks do at their maximum size:
-// a deleted key keeps its room.
-let insertionLimit = 0;
-
-class LimitedSet<TValue> extends Set<TValue> {
-  private insertions = 0;
-
-  public override add(value: TValue): this {
-    if (!this.has(value) && ++this.insertions > insertionLimit) {
-      throw new RangeError('Set maximum size exceeded');
-    }
-    return super.add(value);
-  }
-}
-
-class LimitedMap<TKey, TValue> extends Map<TKey, TValue> {
-  private insertions = 0;
-
-  public override set(key: TKey, value: TValue): this {
-    if (!this.has(key) && ++this.insertions > insertionLimit) {
-      throw new RangeError('Map maximum size exceeded');
-    }
-    return super.set(key, value);
-  }
-}
-
-class LimitedBigSet<TValue> extends BigSet<TValue> {
-  protected override createChunk(): Set<TValue> {
-    return new LimitedSet();
-  }
-}
-
-class LimitedBigMap<TKey, TValue> extends BigMap<TKey, TValue> {
-  protected override createChunk(): Map<TKey, TValue> {
-    return new LimitedMap();
-  }
-}
-
 /**
- * The operations that a random run applies to both a collection of this package and its native counterpart.
+ * A collection of this package and its native counterpart, to which a random run applies the same operations.
  */
-interface ISubject<TEntry> {
+interface ISubject {
   collection: BigSet<string> | BigMap<string, number> | BigRecord<number>;
   native: Set<string> | Map<string, number>;
   insert: (key: string, value: number) => void;
-  iterate: () => Iterator<TEntry>;
-  iterateNative: () => Iterator<TEntry>;
+  iterate: () => Iterator<unknown>;
+  iterateNative: () => Iterator<unknown>;
 }
 
-interface IOngoingIteration<TEntry> {
-  iterator: Iterator<TEntry>;
-  nativeIterator: Iterator<TEntry>;
+function createSetSubject(collection: BigSet<string>): ISubject {
+  const native = new Set<string>();
+  return {
+    collection,
+    native,
+    insert(key) {
+      expect(collection.add(key)).toBe(!native.has(key));
+      native.add(key);
+    },
+    iterate: () => collection.values(),
+    iterateNative: () => native.values(),
+  };
 }
 
-function getChunkSizes(collection: ISubject<unknown>['collection']): number[] {
-  return collection['chunks'].map(chunk => chunk.size);
-}
-
-/**
- * Check that no chunk can be removed and no chunks can be merged, which holds when no chunk is being iterated.
- */
-function expectCompact(collection: ISubject<unknown>['collection'], maxChunkSize: number): void {
-  const sizes = getChunkSizes(collection);
-  for (let i = 0; i < sizes.length - 1; i++) {
-    expect(sizes[i], `chunk ${i} of sizes ${sizes.join(',')}`).toBeGreaterThan(0);
-    expect(sizes[i] + sizes[i + 1], `chunks ${i} and ${i + 1} of sizes ${sizes.join(',')}`)
-      .toBeGreaterThan(Math.floor(maxChunkSize / 2));
-  }
+function createMapSubject(collection: BigMap<string, number> | BigRecord<number>): ISubject {
+  const native = new Map<string, number>();
+  return {
+    collection,
+    native,
+    insert(key, value) {
+      collection.set(key, value);
+      native.set(key, value);
+      expect(collection.get(key)).toBe(value);
+    },
+    iterate: () => collection.entries(),
+    iterateNative: () => native.entries(),
+  };
 }
 
 /**
@@ -101,16 +72,29 @@ interface IRunOptions {
 }
 
 /**
- * Apply random operations to a collection and its native counterpart, and expect them to behave the same.
+ * Check that no chunk can be removed and no chunks can be merged, which holds when no chunk is being iterated.
+ * @param collection The collection to check the chunks of.
+ * @param maxChunkSize Its maximum chunk size.
  */
-function runRandomOperations<TEntry>(
-  createSubject: (maxChunkSize: number) => ISubject<TEntry>,
-  { seed, maxChunkSize, insertWhileIterating, abandonIterations }: IRunOptions,
-): void {
+function expectCompact(collection: ISubject['collection'], maxChunkSize: number): void {
+  const sizes = getChunkSizes(collection);
+  for (let i = 0; i < sizes.length - 1; i++) {
+    expect(sizes[i], `chunk ${i} of sizes ${sizes.join(',')}`).toBeGreaterThan(0);
+    expect(sizes[i] + sizes[i + 1], `chunks ${i} and ${i + 1} of sizes ${sizes.join(',')}`)
+      .toBeGreaterThan(Math.floor(maxChunkSize / 2));
+  }
+}
+
+/**
+ * Apply random operations to a collection and its native counterpart, and expect them to behave the same.
+ * @param subject The collection and its native counterpart.
+ * @param options The options of the run.
+ */
+function runRandomOperations(subject: ISubject, options: IRunOptions): void {
+  const { collection, native, insert, iterate, iterateNative } = subject;
+  const { seed, maxChunkSize, insertWhileIterating, abandonIterations } = options;
   const random = createRandom(seed);
-  insertionLimit = maxChunkSize;
-  const { collection, native, insert, iterate, iterateNative } = createSubject(maxChunkSize);
-  const iterations: IOngoingIteration<TEntry>[] = [];
+  const iterations: { iterator: Iterator<unknown>; nativeIterator: Iterator<unknown> }[] = [];
   let abandoned = false;
   for (let step = 0; step < 600; step++) {
     const key = `key${random(maxChunkSize * 6)}`;
@@ -144,7 +128,7 @@ function runRandomOperations<TEntry>(
     }
     expect(collection.has(key)).toBe(native.has(key));
     expect(collection.size).toBe(native.size);
-    expect(collection['first']).toBe(collection['chunks'][0]);
+    expect(collection['firstChunk']).toBe(collection['chunks'][0]);
     if (iterations.length === 0 && !abandoned) {
       expectCompact(collection, maxChunkSize);
     }
@@ -154,71 +138,31 @@ function runRandomOperations<TEntry>(
   }
 }
 
-const maxChunkSizes = [ 1, 2, 3, 4, 7, 16 ];
-const seeds = Array.from({ length: 40 }, (_, seed) => seed);
-
-describe('random operations', () => {
-  describe.each([
-    { abandonIterations: false },
-    { abandonIterations: true },
-  ])('with abandoned iterations: $abandonIterations', ({ abandonIterations }) => {
-    it.each(maxChunkSizes)('keep a BigSet with chunks of %s equal to a native Set', (maxChunkSize) => {
-      for (const seed of seeds) {
-        runRandomOperations((): ISubject<string> => {
-          const collection = new LimitedBigSet<string>(maxChunkSize);
-          const native = new Set<string>();
-          return {
-            collection,
-            native,
-            insert(key) {
-              expect(collection.add(key)).toBe(!native.has(key));
-              native.add(key);
-            },
-            iterate: () => collection.values(),
-            iterateNative: () => native.values(),
-          };
-        }, { seed, maxChunkSize, insertWhileIterating: true, abandonIterations });
-      }
-    });
-
-    it.each(maxChunkSizes)('keep a BigMap with chunks of %s equal to a native Map', (maxChunkSize) => {
-      for (const seed of seeds) {
-        runRandomOperations((): ISubject<[string, number]> => {
-          const collection = new LimitedBigMap<string, number>(maxChunkSize);
-          const native = new Map<string, number>();
-          return {
-            collection,
-            native,
-            insert(key, value) {
-              collection.set(key, value);
-              native.set(key, value);
-              expect(collection.get(key)).toBe(value);
-            },
-            iterate: () => collection.entries(),
-            iterateNative: () => native.entries(),
-          };
-        }, { seed, maxChunkSize, insertWhileIterating: true, abandonIterations });
-      }
-    });
-
-    it.each(maxChunkSizes)('keep a BigRecord with chunks of %s equal to a native Map', (maxChunkSize) => {
-      for (const seed of seeds) {
-        runRandomOperations((): ISubject<[string, number]> => {
-          const collection = new BigRecord<number>(maxChunkSize);
-          const native = new Map<string, number>();
-          return {
-            collection,
-            native,
-            insert(key, value) {
-              collection.set(key, value);
-              native.set(key, value);
-              expect(collection.get(key)).toBe(value);
-            },
-            iterate: () => collection.entries(),
-            iterateNative: () => native.entries(),
-          };
-          // Like plain objects, records do not necessarily visit keys that are inserted while iterating.
-        }, { seed, maxChunkSize, insertWhileIterating: false, abandonIterations });
+describe.each(<{ name: string; createSubject: (maxChunkSize: number) => ISubject; insertWhileIterating: boolean }[]> [
+  {
+    name: 'BigSet',
+    createSubject: maxChunkSize => createSetSubject(new LimitedBigSet(maxChunkSize)),
+    insertWhileIterating: true,
+  },
+  {
+    name: 'BigMap',
+    createSubject: maxChunkSize => createMapSubject(new LimitedBigMap(maxChunkSize)),
+    insertWhileIterating: true,
+  },
+  {
+    name: 'BigRecord',
+    createSubject: maxChunkSize => createMapSubject(new BigRecord(maxChunkSize)),
+    // Like plain objects, records do not necessarily visit keys that are inserted while iterating.
+    insertWhileIterating: false,
+  },
+])('random operations on a $name', ({ createSubject, insertWhileIterating }) => {
+  describe.each([ false, true ])('with abandoned iterations: %s', (abandonIterations) => {
+    it.each([ 1, 2, 3, 4, 7, 16 ])('keep chunks of %s equal to the native counterpart', (maxChunkSize) => {
+      for (let seed = 0; seed < 40; seed++) {
+        runRandomOperations(
+          createSubject(maxChunkSize),
+          { seed, maxChunkSize, insertWhileIterating, abandonIterations },
+        );
       }
     });
   });

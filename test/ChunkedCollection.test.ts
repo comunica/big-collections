@@ -1,23 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BigMap } from '../lib/BigMap.js';
+import type { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
-import { BigSet } from '../lib/BigSet.js';
+import type { BigSet } from '../lib/BigSet.js';
+import { getChunkSizes, LimitedBigMap, LimitedBigSet } from './chunkedCollections.js';
 
 type Collection = BigSet<string> | BigMap<string, number> | BigRecord<number>;
 type CollectionFactory = (maxChunkSize?: number) => [ Collection, (key: string) => void ];
 
-function getChunkSizes(collection: Collection): number[] {
-  // Bracket access reads the protected chunks while keeping their type.
-  return collection['chunks'].map(chunk => chunk.size);
-}
-
 describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
   { name: 'BigSet', createCollection: (maxChunkSize) => {
-    const set = new BigSet<string>(maxChunkSize);
+    const set = new LimitedBigSet<string>(maxChunkSize);
     return [ set, key => set.add(key) ];
   } },
   { name: 'BigMap', createCollection: (maxChunkSize) => {
-    const map = new BigMap<string, number>(maxChunkSize);
+    const map = new LimitedBigMap<string, number>(maxChunkSize);
     return [ map, key => map.set(key, 0) ];
   } },
   { name: 'BigRecord', createCollection: (maxChunkSize) => {
@@ -154,7 +150,7 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect(getChunkSizes(collection)).toEqual([ 2, 1 ]);
       deleteAll(collection, 'ab');
       expect(getChunkSizes(collection)).toEqual([ 1 ]);
-      expect(collection['first']).toBe(collection['chunks'][0]);
+      expect(collection['firstChunk']).toBe(collection['chunks'][0]);
       expect(collection.has('e')).toBe(true);
       expect(collection.has('a')).toBe(false);
     });

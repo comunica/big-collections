@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ISetLike } from '../lib/BigSet.js';
 import { BigSet } from '../lib/BigSet.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
+import { getChunkSizes } from './chunkedCollections.js';
 
 function createSet<TValue>(values: TValue[], maxChunkSize = 2): BigSet<TValue> {
   const set = new BigSet<TValue>(maxChunkSize);
@@ -124,7 +125,7 @@ describe('BigSet', () => {
     });
 
     it('returns sets with its own maximum chunk size', () => {
-      expect(set.union(small)['chunks'].map(chunk => chunk.size)).toEqual([ 2, 2, 2 ]);
+      expect(getChunkSizes(set.union(small))).toEqual([ 2, 2, 2 ]);
     });
 
     it('takes the union', () => {
@@ -182,7 +183,26 @@ describe('BigSet', () => {
         other.delete(value);
       }
       // An iterator that is left open would keep the first chunk from being merged.
-      expect(other['chunks'].map(chunk => chunk.size)).toEqual([ 2 ]);
+      expect(getChunkSizes(other)).toEqual([ 2 ]);
+    });
+
+    it('closes its own iteration when it finds a common value', () => {
+      const first = createSet([ 1, 2, 3, 4, 5, 6 ], 4);
+      expect(first.isDisjointFrom(new Set([ 9, 8, 7, 6, 5, 4, 1 ]))).toBe(false);
+      for (const value of [ 2, 3, 4, 6 ]) {
+        first.delete(value);
+      }
+      expect(getChunkSizes(first)).toEqual([ 2 ]);
+    });
+
+    it('copies itself chunk by chunk, without the room of deleted values', () => {
+      const sparse = createSet([ 1, 2, 3, 4, 5, 6 ], 4);
+      sparse.delete(6);
+      sparse.delete(2);
+      const union = sparse.union(new Set([ 7, 8, 9, 2 ]));
+      expect([ ...union ]).toEqual([ 1, 3, 4, 5, 7, 8, 9, 2 ]);
+      expect(getChunkSizes(union)).toEqual([ 3, 4, 1 ]);
+      expect([ ...sparse ]).toEqual([ 1, 3, 4, 5 ]);
     });
   });
 });

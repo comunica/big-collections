@@ -107,7 +107,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
   }
 
   /**
-   * Call a function for each entry in insertion order, which is faster than iterating.
+   * Call a function for each entry in insertion order, which is faster than iterating over native chunks.
    * @param callback The function to call with the value, the key, and this collection.
    * @param thisArg The value of this within the function.
    */
@@ -339,7 +339,14 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return The chunk itself, or if it was removed, the chunk at which its iterations continue.
    */
   private followSuccessors(chunk: TChunk): TChunk {
-    const successor = this.successors.get(chunk);
-    return successor ? this.followSuccessors(successor) : chunk;
+    let holder = chunk;
+    for (let successor = this.successors.get(holder); successor; successor = this.successors.get(holder)) {
+      holder = successor;
+    }
+    if (holder !== chunk) {
+      // Shortens the chain, which grows with every chunk that is removed while an iteration is paused.
+      this.successors.set(chunk, holder);
+    }
+    return holder;
   }
 }

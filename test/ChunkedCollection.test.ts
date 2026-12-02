@@ -351,6 +351,25 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect(iterator.next().done).toBe(true);
     });
 
+    it('continues after very many chunks were removed while it was paused', () => {
+      const [ collection, insert ] = createCollectionOf('a', 4);
+      const iterator = collection.keys();
+      expect(iterator.next().value).toBe('a');
+      for (let count = 0; count < 20_000; count++) {
+        collection.clear();
+      }
+      insert('b');
+      expect(iterator.next().value).toBe('b');
+      for (let count = 0; count < 20_000; count++) {
+        collection.clear();
+      }
+      iterator.return();
+      // No chunk is kept from being merged anymore.
+      insert('cdefg');
+      deleteAll(collection, 'cde');
+      expect(getChunkSizes(collection)).toEqual([ 2 ]);
+    });
+
     it('visits keys in chunks that are started while iterating', () => {
       const [ collection, insert ] = createCollectionOf('ab', 2);
       const visited: string[] = [];

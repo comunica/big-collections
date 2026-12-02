@@ -110,9 +110,10 @@ Mean time to insert all keys, iterate over them, and then delete those and as ma
 | 100k | `Map` / `BigMap`           | 80 ms  | 80 ms (1.00×)  | 83 ms (1.03×)                | 1.4–4.7% |
 | 100k | plain object / `BigRecord` | 167 ms | 144 ms (0.86×) | 144 ms (0.86×)               | 3.8–10%  |
 
-`forEach` iterates several times faster than `for...of`, as it calls the native `forEach` of each chunk.
-Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object,
-which takes much longer per entry than iterating over a `BigMap`.
+On a `BigSet` and a `BigMap`, `forEach` iterates several times faster than `for...of`,
+as it calls the native `forEach` of each chunk.
+Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object:
+it takes much longer per entry than iterating over a `BigMap`, and lists all keys of a chunk before visiting its first.
 
 CI comments on each pull request how it changes these benchmarks compared to its base,
 and charts them over [the history of `main`][benchmark history].

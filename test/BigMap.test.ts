@@ -12,8 +12,8 @@ const mapClasses: {
   createMap: (maxChunkSize?: number) => StringMap;
   NativeLikeMap: new (entries?: Iterable<readonly [string, number]> | null) => Map<string, number>;
 }[] = [
-  { name: 'BigMap', createMap: maxChunkSize => new BigMap(maxChunkSize), NativeLikeMap: BigMap },
-  { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize), NativeLikeMap: BigRecord },
+  { name: 'BigMap', createMap: maxChunkSize => new BigMap(undefined, maxChunkSize), NativeLikeMap: BigMap },
+  { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(undefined, maxChunkSize), NativeLikeMap: BigRecord },
 ];
 
 describe.each(mapClasses)('$name', ({ name, createMap, NativeLikeMap }) => {

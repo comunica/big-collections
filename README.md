@@ -54,7 +54,13 @@ for (const key of record.keys()) {
 }
 ```
 
-Each constructor optionally takes the number of entries after which a next chunk is started.
+Like their native counterparts, the constructors take initial entries.
+They optionally take the number of entries after which a next chunk is started as well:
+
+```typescript
+const set = new BigSet([ 'a', 'b' ], 2 ** 20);
+const map = new BigMap([[ 1, 'a' ]], 2 ** 20);
+```
 
 ### Methods
 

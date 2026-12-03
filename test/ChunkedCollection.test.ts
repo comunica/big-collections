@@ -9,15 +9,15 @@ type CollectionFactory = (maxChunkSize?: number) => [ Collection, (key: string) 
 
 describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
   { name: 'BigSet', createCollection: (maxChunkSize) => {
-    const set = new LimitedBigSet<string>(maxChunkSize);
+    const set = new LimitedBigSet<string>(undefined, maxChunkSize);
     return [ set, key => set.add(key) ];
   } },
   { name: 'BigMap', createCollection: (maxChunkSize) => {
-    const map = new LimitedBigMap<string, number>(maxChunkSize);
+    const map = new LimitedBigMap<string, number>(undefined, maxChunkSize);
     return [ map, key => map.set(key, 0) ];
   } },
   { name: 'BigRecord', createCollection: (maxChunkSize) => {
-    const record = new LimitedBigRecord<number>(maxChunkSize);
+    const record = new LimitedBigRecord<number>(undefined, maxChunkSize);
     return [ record, key => record.set(key, 0) ];
   } },
 ])('$name', ({ createCollection }) => {

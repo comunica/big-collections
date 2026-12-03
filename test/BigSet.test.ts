@@ -5,14 +5,6 @@ import { BigSet } from '../lib/BigSet.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
 import { getChunkKeys } from './chunkedCollections.js';
 
-function createSet<TValue>(values: TValue[], maxChunkSize = 2): BigSet<TValue> {
-  const set = new BigSet<TValue>(maxChunkSize);
-  for (const value of values) {
-    set.add(value);
-  }
-  return set;
-}
-
 describe('BigSet', () => {
   it('returns itself from adding, as a native Set does', () => {
     const set = new BigSet<string>();
@@ -47,7 +39,7 @@ describe('BigSet', () => {
     let set: BigSet<string>;
 
     beforeEach(() => {
-      set = createSet([ 'a', 'b', 'c', 'd', 'e' ]);
+      set = new BigSet([ 'a', 'b', 'c', 'd', 'e' ], 2);
     });
 
     it('iterates over its values, keys, and entries in insertion order', () => {
@@ -75,7 +67,7 @@ describe('BigSet', () => {
     let set: BigSet<number>;
 
     beforeEach(() => {
-      set = createSet([ 1, 2, 3, 4, 5 ]);
+      set = new BigSet([ 1, 2, 3, 4, 5 ], 2);
     });
 
     // An intersection is in the order of the smaller set, or of this set if both are as large.
@@ -116,7 +108,7 @@ describe('BigSet', () => {
     });
 
     it('closes the iterations that it stops early', () => {
-      const other = createSet([ 9, 1, 2 ]);
+      const other = new BigSet([ 9, 1, 2 ], 2);
       expect(set.isSupersetOf(other)).toBe(false);
       expect(set.isDisjointFrom(other)).toBe(false);
       expect(set.isDisjointFrom(new Set([ 0, 6, 7, 8, 9, 1 ]))).toBe(false);
@@ -126,7 +118,7 @@ describe('BigSet', () => {
     });
 
     it('copies itself chunk by chunk, without the room of deleted values', () => {
-      const sparse = createSet([ 1, 2, 3, 4, 5, 6 ], 4);
+      const sparse = new BigSet([ 1, 2, 3, 4, 5, 6 ], 4);
       sparse.delete(6);
       sparse.delete(2);
       const union = sparse.union(new Set([ 7, 8, 9, 2 ]));

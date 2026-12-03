@@ -16,7 +16,7 @@ describe('BigRecord', () => {
   });
 
   it('iterates over keys that are array indexes first within each chunk', () => {
-    const record = new BigRecord<number>(4);
+    const record = new BigRecord<number>(undefined, 4);
     for (const [ index, key ] of [ 'b', '2', 'a', '1', 'c', '0' ].entries()) {
       record.set(key, index);
     }

@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+<a name="v1.0.1"></a>
+## [v1.0.1](https://github.com/comunica/big-collections/compare/v1.0.0...v1.0.1) - 2026-12-03
+
+* [Take initial entries in the constructors, as native collections do (#10)](https://github.com/comunica/big-collections/commit/37364845270e797c0c3869943221150b26c25217)
+
 <a name="v1.0.0"></a>
 ## [v1.0.0] - 2026-12-03
 

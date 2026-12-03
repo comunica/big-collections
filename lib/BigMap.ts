@@ -1,17 +1,16 @@
-import { ChunkedCollection } from './ChunkedCollection.js';
+import { ChunkedMap } from './ChunkedMap.js';
 
 /**
  * A map without the limit of 2^24 entries of a native Map, as it spreads its entries over multiple native Maps.
  */
-export class BigMap<TKey, TValue> extends ChunkedCollection<TKey, Map<TKey, TValue>> {
-  /**
-   * Get the value of the given key.
-   * @param key The key to look up.
-   * @return The value, or undefined if the key is absent.
-   */
+export class BigMap<TKey, TValue> extends ChunkedMap<TKey, TValue, Map<TKey, TValue>> implements Map<TKey, TValue> {
+  public get [Symbol.toStringTag](): string {
+    return 'BigMap';
+  }
+
   // Warning: duplicated in {@link BigRecord.get} for performance reasons. Duplications should stay in tune!
   public get(key: TKey): TValue | undefined {
-    const value = this.first.get(key);
+    const value = this.firstChunk.get(key);
     if (value !== undefined) {
       return value;
     }
@@ -24,24 +23,44 @@ export class BigMap<TKey, TValue> extends ChunkedCollection<TKey, Map<TKey, TVal
     return undefined;
   }
 
-  /**
-   * Set the value of the given key, replacing its current value if present.
-   * @param key The key to set.
-   * @param value The value to set.
-   */
   // Warning: duplicated in {@link BigRecord.set} for performance reasons. Duplications should stay in tune!
-  public set(key: TKey, value: TValue): void {
+  public set(key: TKey, value: TValue): this {
     this.getChunkFor(key).set(key, value);
+    return this;
+  }
+
+  // Warning: duplicated in {@link BigRecord.getOrInsert} for performance reasons. Duplications should stay in tune!
+  public getOrInsert(key: TKey, value: TValue): TValue {
+    const chunk = this.getChunkFor(key);
+    const current = chunk.get(key);
+    if (current !== undefined || chunk.has(key)) {
+      return <TValue> current;
+    }
+    chunk.set(key, value);
+    return value;
   }
 
   // Warning: duplicated in {@link BigSet.has} and {@link BigRecord.has} for performance reasons.
   // Duplications should stay in tune!
   public has(key: TKey): boolean {
-    if (this.first.has(key)) {
+    if (this.firstChunk.has(key)) {
       return true;
     }
     for (let i = 1; i < this.chunks.length; i++) {
       if (this.chunks[i].has(key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Warning: duplicated in {@link BigSet.delete} and {@link BigRecord.delete} for performance reasons.
+  // Duplications should stay in tune!
+  public delete(key: TKey): boolean {
+    for (let i = 0; i < this.chunks.length; i++) {
+      const chunk = this.chunks[i];
+      if (chunk.delete(key)) {
+        this.afterDelete(i, chunk.size);
         return true;
       }
     }
@@ -61,12 +80,10 @@ export class BigMap<TKey, TValue> extends ChunkedCollection<TKey, Map<TKey, TVal
         return this.chunks[i];
       }
     }
-    const last = this.chunks[lastIndex];
-    if (last.size < this.maxChunkSize || last.has(key)) {
-      return last;
+    const lastChunk = this.chunks[lastIndex];
+    if (lastChunk.size < this.lastChunkCapacity || lastChunk.has(key)) {
+      return lastChunk;
     }
-    const chunk = this.createChunk();
-    this.chunks.push(chunk);
-    return chunk;
+    return this.startChunk();
   }
 }

@@ -33,22 +33,58 @@ It ships both ES modules and CommonJS.
 import { BigMap, BigRecord, BigSet } from 'big-collections';
 
 const set = new BigSet<string>();
-set.add('a'); // true, as 'a' was absent
-set.add('a'); // false
+set.add('a').add('b');
+set.add('a'); // No effect, as 'a' is present
 set.has('a'); // true
-set.size; // 1
+set.size; // 2
+set.delete('a'); // true, as 'a' was present
 
 const map = new BigMap<number, string>();
 map.set(1, 'a');
 map.get(1); // 'a'
 map.has(2); // false
+map.getOrInsert(2, 'b'); // 'b'
+[ ...map ]; // [[ 1, 'a' ], [ 2, 'b' ]]
 
 const record = new BigRecord<number>();
 record.set('a', 1);
 record.get('a'); // 1
+for (const key of record.keys()) {
+  record.delete(key);
+}
 ```
 
 Each constructor optionally takes the number of entries after which a next chunk is started.
+
+### Methods
+
+The collections have the methods of their native counterparts:
+
+* `BigSet`: `add`, `has`, `delete`, `clear`, `size`, `values`, `keys`, `entries`, `forEach`,
+  `union`, `intersection`, `difference`, `symmetricDifference`, `isSubsetOf`, `isSupersetOf`, and `isDisjointFrom`.
+* `BigMap` and `BigRecord`: `get`, `set`, `has`, `delete`, `clear`, `size`, `getOrInsert`, `getOrInsertComputed`,
+  `keys`, `values`, `entries`, and `forEach`.
+
+All of them are iterable, and their types implement `Set` or `Map`, so they can be passed where those are expected.
+They differ from their native counterparts as follows:
+
+* `instanceof Set` and `instanceof Map` are false.
+* The methods that combine a `BigSet` with a set-like object, such as a native `Set`, return a `BigSet`.
+* `BigRecord` has the methods of a map, as plain objects have none.
+
+### Iteration
+
+`BigSet` and `BigMap` iterate in insertion order and may be changed while iterating, like their native counterparts:
+entries that are deleted before they are reached are not visited, and entries that are added are.
+`BigRecord` does the same, except that, as in plain objects, keys that are array indexes such as `'12'`
+can come before other keys, and entries that are added while iterating are not necessarily visited.
+
+### Deletions
+
+Deleting entries reclaims their room: empty chunks are removed and sparse neighboring chunks are merged,
+at an amortized constant cost per deletion.
+An iterator that is neither consumed to its end nor closed, which `for...of` does on `break`,
+keeps one chunk from being merged.
 
 ## Performance
 
@@ -66,6 +102,19 @@ with the factor relative to native and the relative margin of error:
 | 1M   | plain object / `BigRecord` | 3,816 ms | 3,645 ms (0.96×) | 3,393 ms (0.89×)             | 3.8–7.3% |
 
 The last column sets the chunk size to a quarter of the keys, emulating a collection beyond the native limit.
+
+Mean time to insert all keys, iterate over them, and then delete those and as many absent keys:
+
+| Keys | Collection                 | Native | Big, one chunk | Big, forced into four chunks | ±rme     |
+|------|----------------------------|--------|----------------|------------------------------|----------|
+| 100k | `Set` / `BigSet`           | 63 ms  | 64 ms (1.01×)  | 67 ms (1.06×)                | 2.9–4.3% |
+| 100k | `Map` / `BigMap`           | 82 ms  | 77 ms (0.94×)  | 77 ms (0.94×)                | 3.5–8.8% |
+| 100k | plain object / `BigRecord` | 182 ms | 152 ms (0.84×) | 157 ms (0.86×)               | 2.3–5.9% |
+
+On a `BigSet` and a `BigMap`, `forEach` iterates several times faster than `for...of`,
+as it calls the native `forEach` of each chunk.
+Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object:
+it takes much longer per entry than iterating over a `BigMap`, and lists all keys of a chunk before visiting its first.
 
 CI comments on each pull request how it changes these benchmarks compared to its base,
 and charts them over [the history of `main`][benchmark history].

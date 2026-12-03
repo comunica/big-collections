@@ -54,8 +54,8 @@ for (const key of record.keys()) {
 }
 ```
 
-Like their native counterparts, the constructors take initial entries.
-They optionally take the number of entries after which a next chunk is started as well:
+Like their native counterparts, the constructors take initial entries,
+and optionally the number of entries after which a next chunk is started:
 
 ```typescript
 const set = new BigSet([ 'a', 'b' ], 2 ** 20);

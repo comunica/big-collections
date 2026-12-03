@@ -6,19 +6,19 @@ import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
 
 type StringMap = BigMap<string, number | undefined> | BigRecord<number | undefined>;
 
-// Annotated rather than cast, so the compiler checks the constructors, which `implements Map` leaves out.
+// Annotated rather than cast, so the compiler checks that the constructors take entries as native ones do,
+// which `implements Map` leaves out.
 const mapClasses: {
   name: string;
-  createMap: (maxChunkSize?: number) => StringMap;
-  NativeLikeMap: new (entries?: Iterable<readonly [string, number]> | null) => Map<string, number>;
+  MapClass: new (entries?: Iterable<readonly [string, number | undefined]> | null, maxChunkSize?: number) => StringMap;
 }[] = [
-  { name: 'BigMap', createMap: maxChunkSize => new BigMap(undefined, maxChunkSize), NativeLikeMap: BigMap },
-  { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(undefined, maxChunkSize), NativeLikeMap: BigRecord },
+  { name: 'BigMap', MapClass: BigMap },
+  { name: 'BigRecord', MapClass: BigRecord },
 ];
 
-describe.each(mapClasses)('$name', ({ name, createMap, NativeLikeMap }) => {
+describe.each(mapClasses)('$name', ({ name, MapClass }) => {
   it('returns itself from setting, as a native Map does', () => {
-    const map = createMap();
+    const map = new MapClass();
     expect(map.set('a', 1).set('b', 2)).toBe(map);
     expect(map.get('a')).toBe(1);
     expect(map.get('b')).toBe(2);
@@ -26,12 +26,12 @@ describe.each(mapClasses)('$name', ({ name, createMap, NativeLikeMap }) => {
   });
 
   it(`is tagged as a ${name}`, () => {
-    expect(Object.prototype.toString.call(createMap())).toBe(`[object ${name}]`);
+    expect(Object.prototype.toString.call(new MapClass())).toBe(`[object ${name}]`);
   });
 
   it('is constructed from entries, as a native Map is', () => {
-    expect([ ...new NativeLikeMap([[ 'a', 1 ], [ 'b', 2 ], [ 'a', 3 ]]) ]).toEqual([[ 'a', 3 ], [ 'b', 2 ]]);
-    expect(new NativeLikeMap(null).size).toBe(0);
+    expect([ ...new MapClass([[ 'a', 1 ], [ 'b', 2 ], [ 'a', 3 ]]) ]).toEqual([[ 'a', 3 ], [ 'b', 2 ]]);
+    expect(new MapClass(null).size).toBe(0);
   });
 
   describe('over several chunks', () => {
@@ -39,10 +39,7 @@ describe.each(mapClasses)('$name', ({ name, createMap, NativeLikeMap }) => {
     let map: StringMap;
 
     beforeEach(() => {
-      map = createMap(2);
-      for (const [ index, key ] of keys.entries()) {
-        map.set(key, index);
-      }
+      map = new MapClass(keys.map((key, index) => [ key, index ]), 2);
     });
 
     it('gets values from every chunk', () => {

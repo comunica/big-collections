@@ -158,6 +158,28 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect(writeChunks()).toBe('e|l');
     });
 
+    it('stays done once it ended or was closed, as native iterators do', () => {
+      const ended = collection.keys();
+      expect([ ...ended ].join('')).toBe('abcdefghi');
+      const closed = collection.keys();
+      expect(closed.next().value).toBe('a');
+      expect(closed.return!()).toEqual({ value: undefined, done: true });
+      const unstarted = collection.keys();
+      unstarted.return!();
+      insert('j');
+      expect([ ended.next(), closed.next(), unstarted.next() ]).toEqual(Array.from(
+        { length: 3 },
+        () => ({ value: undefined, done: true }),
+      ));
+    });
+
+    it('inherits the methods of native iterators', () => {
+      const nativeIteratorPrototype = <object> Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+      for (const iterator of [ collection.keys(), collection.values(), collection.entries() ]) {
+        expect(Object.prototype.isPrototypeOf.call(nativeIteratorPrototype, iterator)).toBe(true);
+      }
+    });
+
     it('continues after very many chunks were removed while it was paused', () => {
       const iterator = collection.keys();
       expect(iterator.next().value).toBe('a');
@@ -169,7 +191,7 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       for (let count = 0; count < 20_000; count++) {
         collection.clear();
       }
-      iterator.return(undefined);
+      iterator.return!();
       // Chunks are merged again, as the iteration was closed.
       change('+klmno -klm');
       expect(writeChunks()).toBe('no');

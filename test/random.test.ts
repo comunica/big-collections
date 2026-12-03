@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BigMap } from '../lib/BigMap.js';
 import type { BigRecord } from '../lib/BigRecord.js';
 import type { BigSet } from '../lib/BigSet.js';
+import { pinCounts } from '../lib/chunkPins.js';
 import { LimitedBigMap, LimitedBigRecord, LimitedBigSet } from './chunkedCollections.js';
 
 /**
@@ -78,8 +79,6 @@ interface IRunOptions {
  */
 function expectCompact(collection: ISubject['collection'], maxChunkSize: number): void {
   const chunks: { size: number }[] = collection['chunks'];
-  // eslint-disable-next-line ts/dot-notation -- Bracket access reads the private pin counts.
-  const pinCounts: Map<unknown, number> = collection['pinCounts'];
   const uncompact = chunks.slice(1).findIndex((next, i) => chunks[i].size === 0 ||
     (chunks[i].size + next.size <= Math.floor(maxChunkSize / 2) && !pinCounts.has(chunks[i]) && !pinCounts.has(next)));
   expect(uncompact, `chunk sizes ${chunks.map(chunk => chunk.size).join(',')}`).toBe(-1);

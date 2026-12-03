@@ -82,7 +82,7 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue
    * Iterate over the values in insertion order.
    * @return The iterator of {@link values}.
    */
-  public [Symbol.iterator](): Generator<TValue, undefined, unknown> {
+  public [Symbol.iterator](): IteratorObject<TValue, undefined, unknown> {
     return this.values();
   }
 

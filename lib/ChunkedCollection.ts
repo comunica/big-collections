@@ -1,3 +1,34 @@
+import { followSuccessors, movePins, pin, pinCounts } from './chunkPins.js';
+
+/**
+ * The prototype of native iterators, which has the iterator helpers where the platform supports them.
+ */
+const ITERATOR_PROTOTYPE = <object> Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+
+/**
+ * @param chunk A chunk.
+ * @return An iterator over its keys.
+ */
+function iterateKeys<TKey, TValue>(chunk: IChunk<TKey, TValue>): Iterator<TKey> {
+  return chunk.keys()[Symbol.iterator]();
+}
+
+/**
+ * @param chunk A chunk.
+ * @return An iterator over its values.
+ */
+function iterateValues<TKey, TValue>(chunk: IChunk<TKey, TValue>): Iterator<TValue> {
+  return chunk.values()[Symbol.iterator]();
+}
+
+/**
+ * @param chunk A chunk.
+ * @return An iterator over its pairs of a key and its value.
+ */
+function iterateEntries<TKey, TValue>(chunk: IChunk<TKey, TValue>): Iterator<[TKey, TValue]> {
+  return chunk.entries()[Symbol.iterator]();
+}
+
 /**
  * The maximum number of entries of a native Map or Set in V8.
  */
@@ -35,12 +66,6 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
   protected lastChunkCapacity: number;
   // Neighboring chunks are merged when they fit in half a chunk, which leaves room and amortizes the copying. 'static'
   private readonly maxMergedSize: number;
-  // The number of ongoing iterations within each chunk, which keep the chunk from being merged.
-  private readonly pinCounts = new Map<TChunk, number>();
-  // For each removed chunk that iterations were within, the chunk at which these continue.
-  // Removal is safe where merging isn't -- a `.clear()` or `.remove()` causing empty would still drop the chunk
-  // NOTE: WeakMap for memory management!
-  private readonly successors = new WeakMap<TChunk, TChunk>();
 
   /**
    * @param maxChunkSize The number of keys after which a next chunk is started.
@@ -74,7 +99,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
     for (const chunk of this.chunks) {
       // Ends the iterations within the chunk, which continue at entries that are added from now on.
       chunk.clear();
-      this.movePins(chunk, emptyChunk);
+      movePins(chunk, emptyChunk);
     }
     this.replaceChunks(0, this.chunks.length, emptyChunk);
   }
@@ -83,30 +108,24 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the keys in insertion order.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public* keys(): Generator<TKey, undefined, unknown> {
-    for (const chunk of this.iterateChunks()) {
-      yield* chunk.keys();
-    }
+  public keys(): IteratorObject<TKey, undefined, unknown> {
+    return new ChunkedCollectionIterator(this, iterateKeys);
   }
 
   /**
    * Iterate over the values in insertion order of their keys.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public* values(): Generator<TValue, undefined, unknown> {
-    for (const chunk of this.iterateChunks()) {
-      yield* chunk.values();
-    }
+  public values(): IteratorObject<TValue, undefined, unknown> {
+    return new ChunkedCollectionIterator(this, iterateValues);
   }
 
   /**
    * Iterate over the pairs of a key and its value in insertion order.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public* entries(): Generator<[TKey, TValue], undefined, unknown> {
-    for (const chunk of this.iterateChunks()) {
-      yield* chunk.entries();
-    }
+  public entries(): IteratorObject<[TKey, TValue], undefined, unknown> {
+    return new ChunkedCollectionIterator(this, iterateEntries);
   }
 
   /**
@@ -208,7 +227,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    */
   protected* iterateChunks(): Generator<TChunk, void, undefined> {
     let chunk = this.firstChunk;
-    this.pin(chunk);
+    pin(chunk);
     try {
       while (true) {
         yield chunk;
@@ -247,7 +266,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
     if (index < chunks.length - 1 && chunks[index].size === 0) {
       // The last chunk stays when empty, as it takes the next keys. The neighbors of the removed chunk can only be
       // sparse while one of them is iterated: else one was merged with the removed chunk when that held one key.
-      this.movePins(chunks[index], chunks[index + 1]);
+      movePins(chunks[index], chunks[index + 1]);
       this.replaceChunks(index, 1);
     } else if (this.mergeWithNextChunk(index - 1)) {
       this.removeOrMergeChunk(index - 1);
@@ -267,8 +286,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
     }
     const chunk = this.chunks[index];
     const nextChunk = this.chunks[index + 1];
-    if (chunk.size + nextChunk.size > this.maxMergedSize ||
-      this.pinCounts.has(chunk) || this.pinCounts.has(nextChunk)) {
+    if (chunk.size + nextChunk.size > this.maxMergedSize || pinCounts.has(chunk) || pinCounts.has(nextChunk)) {
       return false;
     }
     // Not merged in place, as the keys that were deleted from the chunks may keep their room.
@@ -280,25 +298,16 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
   }
 
   /**
-   * Keep a chunk from being merged, as iterations are within it.
-   * @param chunk The chunk to pin.
-   * @param count The number of iterations to pin it for.
-   */
-  private pin(chunk: TChunk, count = 1): void {
-    this.pinCounts.set(chunk, (this.pinCounts.get(chunk) ?? 0) + count);
-  }
-
-  /**
    * Release the pin of an iteration, and reclaim the room of its chunk if no iteration is within it anymore.
    * @param pinnedChunk The chunk that the iteration pinned, which may have been removed since.
    */
   private unpin(pinnedChunk: TChunk): void {
-    const chunk = this.followSuccessors(pinnedChunk);
-    const pinCount = this.pinCounts.get(chunk)! - 1;
+    const chunk = followSuccessors(pinnedChunk);
+    const pinCount = pinCounts.get(chunk)! - 1;
     if (pinCount > 0) {
-      this.pinCounts.set(chunk, pinCount);
+      pinCounts.set(chunk, pinCount);
     } else {
-      this.pinCounts.delete(chunk);
+      pinCounts.delete(chunk);
       this.removeOrMergeChunk(this.chunks.indexOf(chunk));
     }
   }
@@ -309,47 +318,90 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return The chunk to continue at, or undefined if the iteration reached the end.
    */
   private movePinToNextChunk(chunk: TChunk): TChunk | undefined {
-    const successor = this.followSuccessors(chunk);
+    const successor = followSuccessors(chunk);
     if (successor !== chunk) {
       // The chunk was removed, which moved its pins.
       return successor;
     }
     const nextChunk = <TChunk | undefined> this.chunks[this.chunks.indexOf(chunk) + 1];
     if (nextChunk) {
-      this.pin(nextChunk);
+      pin(nextChunk);
       this.unpin(chunk);
     }
     return nextChunk;
   }
+}
+
+/* eslint-disable ts/dot-notation -- Bracket access reads private members of the collection, which owns iterators. */
+/**
+ * Iterates over the items of the chunks of a collection one by one, keeping the current chunk pinned.
+ * Written by hand, as generators iterate several times slower.
+ */
+class ChunkedCollectionIterator<TKey, TValue, TChunk extends IChunk<TKey, TValue>, TItem>
+implements IteratorObject<TItem, undefined, unknown> {
+  // The pinned chunk and the iterator over its items, from the first call of next until the iteration ends.
+  private chunk: TChunk | undefined;
+  private chunkIterator: Iterator<TItem> | undefined;
+  private done = false;
+  // Inherited from the prototype of native iterators, where the platform has it.
+  declare public [Symbol.dispose]: () => void;
 
   /**
-   * Let the iterations within a chunk that is removed continue at another chunk.
-   * @param removedChunk The chunk that is removed, which will not hold keys anymore.
-   * @param successor The chunk that follows it.
+   * @param collection The collection to iterate over.
+   * @param iterateChunk The function that iterates over the items of a chunk.
    */
-  private movePins(removedChunk: TChunk, successor: TChunk): void {
-    const pinCount = this.pinCounts.get(removedChunk);
-    if (pinCount) {
-      this.pinCounts.delete(removedChunk);
-      this.pin(successor, pinCount);
-      this.successors.set(removedChunk, successor);
+  public constructor(
+    private readonly collection: ChunkedCollection<TKey, TValue, TChunk>,
+    private readonly iterateChunk: (chunk: TChunk) => Iterator<TItem>,
+  ) {}
+
+  public [Symbol.iterator](): this {
+    return this;
+  }
+
+  /**
+   * Produce the next item, pinning the first chunk only now, so an iterator that is never used pins nothing.
+   * @return The next item, or done once all chunks are visited or the iteration was closed.
+   */
+  public next(): IteratorResult<TItem, undefined> {
+    if (!this.chunkIterator) {
+      if (this.done) {
+        return { value: undefined, done: true };
+      }
+      this.chunk = this.collection['firstChunk'];
+      pin(this.chunk);
+      this.chunkIterator = this.iterateChunk(this.chunk);
+    }
+    for (let result = this.chunkIterator.next(); ; result = this.chunkIterator.next()) {
+      if (!result.done) {
+        return result;
+      }
+      const nextChunk = this.collection['movePinToNextChunk'](this.chunk!);
+      if (!nextChunk) {
+        return this.return();
+      }
+      this.chunk = nextChunk;
+      this.chunkIterator = this.iterateChunk(nextChunk);
     }
   }
 
   /**
-   * Find the chunk that holds the pins of a chunk.
-   * @param chunk A chunk that iterations are or were within.
-   * @return The chunk itself, or if it was removed, the chunk at which its iterations continue.
+   * End the iteration, which releases its chunk.
+   * @return A result that is done.
    */
-  private followSuccessors(chunk: TChunk): TChunk {
-    let holder = chunk;
-    for (let successor = this.successors.get(holder); successor; successor = this.successors.get(holder)) {
-      holder = successor;
+  public return(): IteratorReturnResult<undefined> {
+    if (this.chunkIterator) {
+      this.chunkIterator.return?.();
+      this.collection['unpin'](this.chunk!);
+      this.chunk = undefined;
+      this.chunkIterator = undefined;
     }
-    if (holder !== chunk) {
-      // Shortens the chain, which grows with every chunk that is removed while an iteration is paused.
-      this.successors.set(chunk, holder);
-    }
-    return holder;
+    this.done = true;
+    return { value: undefined, done: true };
   }
 }
+
+/* eslint-enable ts/dot-notation */
+
+// Gives the iterators the methods of native ones, such as map and take, where the platform has them.
+Object.setPrototypeOf(ChunkedCollectionIterator.prototype, ITERATOR_PROTOTYPE);

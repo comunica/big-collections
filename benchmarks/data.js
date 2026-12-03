@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796205467485,
+  "lastUpdate": 1796305492638,
   "repoUrl": "https://github.com/comunica/big-collections",
   "entries": {
     "Benchmarks": [
@@ -276,6 +276,366 @@ window.BENCHMARK_DATA = {
             "name": "1M keys > record > BigRecord over four chunks relative to native",
             "value": 1.245,
             "unit": "× native"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "35114273+jitsedesmet@users.noreply.github.com",
+            "name": "Jitse De Smet",
+            "username": "jitsedesmet"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a4dceb9f2c6d4e229863fbf191299507c1e46451",
+          "message": "Support deletions, iteration, and the other methods of native collections (#9)\n\n* Support deletions, iteration, and the other methods of native collections\n\nA deleted entry may keep its room in a native collection: a native Set or Map\nat its maximum size in V8 throws on a next entry until more than half of its\nentries are deleted. So each chunk takes as many insertions as its maximum\nsize, and room is reclaimed by removing empty chunks and merging sparse\nneighbors into a new chunk.\n\nChunks remain in insertion order, and a chunk is not merged while an iteration\nis within it, so collections can be changed while iterating as native ones.\n\n* Document the performance of deletions and iteration\n\n* Shorten the documentation of methods, iteration, and deletions\n\n* Share the methods that are not on the hot path between the collections\n\nIteration moves to ChunkedCollection, and BigMap and BigRecord share ChunkedMap.\nThe list of chunks changes in one place, which keeps the first chunk and the\ncapacity of the last chunk in tune, and deletions are accounted for in one hook.\nThe methods of BigSet that combine sets copy chunk by chunk, and iterate per\nchunk instead of through the public iterator.\n\n* Follow the successors of removed chunks without recursion\n\nAn iteration that stays paused while thousands of chunks are removed\nhas a long chain of successors, which overflowed the stack.\n\n* Update the measured times of iterating and deleting\n\n* Return the collection from add and set, as native collections do\n\n* Style\n\n* Create the sets of the BigSet tests before each test\n\n* Disable the forEach lint rule per test file, and check for a new last chunk directly\n\n* State that chunks that replace others are new\n\n* Let the chunk tests start from one layout and check the keys of the chunks\n\n* Remove tests that check what other tests already check\n\nA test is removed or merged into another when another test states the same\nbehavior and the remaining tests still catch every mutant that it catches.\nA Stryker run with per-test coverage over the unit tests confirms this: the\nremaining tests kill the same mutants, except a rejected chunk size of 1, which\nthe random tests still catch.\n\nThe two tests per collection that fill a native chunk to its maximum size are\nmerged into one, which saves about six seconds each.\n\n* Catch the mutants that the tests missed, and locate random failures\n\n- Check that getOrInsertComputed does not call its function for present keys.\n- Check the order of an intersection with a set of the same size.\n- Check the maximum chunk size of an intersection, which is built anew.\n- Name the seed and step of a failing random run, so it can be reproduced.\n- Check after every random step that no chunks can be merged, except those\n  that an iteration is within. This was only checked while no iteration was\n  open and none had been abandoned, which was about one step in six.\n- Keep the state of the random generator within 32 bits, as mulberry32 does.\n\n* Write the chunk and set tests as tables, which restores the removed cases\n\nMost chunk tests start from one layout, insert and delete keys, and expect the\nchunks; most iteration tests change the collection when the iteration reaches a\nkey. As rows of a table, each takes a line, so the cases that the previous\ncommits removed are back, along with -1 as a rejected chunk size. Each row also\nchecks the iteration order, the size, and which keys are present, which adds a\nrow that keeps the room of the last chunk when deleting from another one.\n\nThe set methods are a table as well, and the two tests that check that early\nstops close their iterations are one that reads the pin counts.\n\nEach random run is a test of its own, so a failure names its seed, instead of\nrewriting the error.\n\n* Limit the insertions into the chunks of BigRecord in the tests as well\n\nPlain objects have no maximum size, but BigRecord counts the insertions into\nits chunks with its own copy of the code of BigSet and BigMap. Without a limit,\nthe random runs did not notice when BigRecord put more keys in a chunk than\nits maximum size.\n\nThe limited Set, Map, and record chunks are one function that wraps the method\nthat inserts a key.\n\n* Let the collections implement the native Set and Map interfaces",
+          "timestamp": "2026-12-03T14:37:05+01:00",
+          "tree_id": "39d56920de0707f4ce765f0cda13cd4d82e99377",
+          "url": "https://github.com/comunica/big-collections/commit/a4dceb9f2c6d4e229863fbf191299507c1e46451"
+        },
+        "date": 1796305492028,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "1k keys, looked up 100 times > set > native Set",
+            "value": 1.785,
+            "range": "±1.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet",
+            "value": 1.982,
+            "range": "±0.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet relative to native",
+            "value": 1.104,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet over four chunks",
+            "value": 9.022,
+            "range": "±0.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet over four chunks relative to native",
+            "value": 4.992,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > native Map",
+            "value": 2.067,
+            "range": "±0.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap",
+            "value": 2.217,
+            "range": "±0.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap relative to native",
+            "value": 1.086,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap over four chunks",
+            "value": 9.555,
+            "range": "±0.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap over four chunks relative to native",
+            "value": 4.595,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord",
+            "value": 2.257,
+            "range": "±0.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord relative to native",
+            "value": 0.824,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > plain object",
+            "value": 2.706,
+            "range": "±0.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord over four chunks",
+            "value": 10.608,
+            "range": "±0.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord over four chunks relative to native",
+            "value": 3.874,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > set > BigSet",
+            "value": 73.315,
+            "range": "±0.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > set > BigSet relative to native",
+            "value": 0.899,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > set > native Set",
+            "value": 82.239,
+            "range": "±4.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > set > BigSet over four chunks",
+            "value": 92.917,
+            "range": "±1.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > set > BigSet over four chunks relative to native",
+            "value": 1.127,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > map > BigMap",
+            "value": 81.6,
+            "range": "±1.4%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > map > BigMap relative to native",
+            "value": 0.902,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > map > native Map",
+            "value": 89.12,
+            "range": "±4.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > map > BigMap over four chunks",
+            "value": 100.578,
+            "range": "±0.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > map > BigMap over four chunks relative to native",
+            "value": 1.102,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > record > BigRecord",
+            "value": 86.426,
+            "range": "±3.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > record > BigRecord relative to native",
+            "value": 0.901,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > record > plain object",
+            "value": 96.587,
+            "range": "±3.7%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > record > BigRecord over four chunks",
+            "value": 105.818,
+            "range": "±2.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > record > BigRecord over four chunks relative to native",
+            "value": 1.102,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > set > BigSet",
+            "value": 1580.624,
+            "range": "±2.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > BigSet relative to native",
+            "value": 0.969,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > set > native Set",
+            "value": 1617.051,
+            "range": "±5.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > BigSet over four chunks",
+            "value": 1646.585,
+            "range": "±5.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > BigSet over four chunks relative to native",
+            "value": 1.024,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > map > native Map",
+            "value": 1565.917,
+            "range": "±11.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > map > BigMap",
+            "value": 1517.531,
+            "range": "±2.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > map > BigMap relative to native",
+            "value": 0.989,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > map > BigMap over four chunks",
+            "value": 1644.592,
+            "range": "±6.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > map > BigMap over four chunks relative to native",
+            "value": 1.08,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > record > BigRecord",
+            "value": 1377.831,
+            "range": "±4.6%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > record > BigRecord relative to native",
+            "value": 0.951,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > record > plain object",
+            "value": 1469.285,
+            "range": "±4.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > record > BigRecord over four chunks",
+            "value": 1752.026,
+            "range": "±5.6%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > record > BigRecord over four chunks relative to native",
+            "value": 1.228,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet",
+            "value": 65.996,
+            "range": "±1.7%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet relative to native",
+            "value": 0.949,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > native Set",
+            "value": 70.66,
+            "range": "±3.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet over four chunks",
+            "value": 68.442,
+            "range": "±2.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet over four chunks relative to native",
+            "value": 0.988,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap",
+            "value": 69.07,
+            "range": "±1.4%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap relative to native",
+            "value": 0.91,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap over four chunks",
+            "value": 69.371,
+            "range": "±1.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap over four chunks relative to native",
+            "value": 0.924,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > native Map",
+            "value": 77.268,
+            "range": "±4.4%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord",
+            "value": 97.948,
+            "range": "±1.8%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord relative to native",
+            "value": 0.821,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord over four chunks",
+            "value": 100.551,
+            "range": "±2.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord over four chunks relative to native",
+            "value": 0.86,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > plain object",
+            "value": 120.866,
+            "range": "±3.5%",
+            "unit": "ms"
           }
         ]
       }

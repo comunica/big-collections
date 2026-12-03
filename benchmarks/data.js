@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796305492638,
+  "lastUpdate": 1796306057853,
   "repoUrl": "https://github.com/comunica/big-collections",
   "entries": {
     "Benchmarks": [
@@ -635,6 +635,366 @@ window.BENCHMARK_DATA = {
             "name": "100k keys, iterated and deleted > record > plain object",
             "value": 120.866,
             "range": "±3.5%",
+            "unit": "ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jitse@reedonk8.be",
+            "name": "Jitse De Smet",
+            "username": "jitsedesmet"
+          },
+          "committer": {
+            "email": "jitse@reedonk8.be",
+            "name": "Jitse De Smet",
+            "username": "jitsedesmet"
+          },
+          "distinct": true,
+          "id": "3893126124428e28ba303ebf52499a7b27232b49",
+          "message": "Bump to release version v1.0.0",
+          "timestamp": "2026-12-03T14:46:29+01:00",
+          "tree_id": "4da32bda1d4d2fe40b16e9fd55cc4535dfeb5a56",
+          "url": "https://github.com/comunica/big-collections/commit/3893126124428e28ba303ebf52499a7b27232b49"
+        },
+        "date": 1796306056989,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "1k keys, looked up 100 times > set > native Set",
+            "value": 1.219,
+            "range": "±0.4%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet",
+            "value": 1.465,
+            "range": "±0.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet relative to native",
+            "value": 1.204,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet over four chunks",
+            "value": 3.778,
+            "range": "±0.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > set > BigSet over four chunks relative to native",
+            "value": 3.146,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > native Map",
+            "value": 1.396,
+            "range": "±1.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap",
+            "value": 1.681,
+            "range": "±0.8%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap relative to native",
+            "value": 1.214,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap over four chunks",
+            "value": 4.257,
+            "range": "±1.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > map > BigMap over four chunks relative to native",
+            "value": 3.042,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord",
+            "value": 1.822,
+            "range": "±0.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord relative to native",
+            "value": 0.859,
+            "unit": "× native"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > plain object",
+            "value": 2.114,
+            "range": "±0.7%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord over four chunks",
+            "value": 5.133,
+            "range": "±0.6%",
+            "unit": "ms"
+          },
+          {
+            "name": "1k keys, looked up 100 times > record > BigRecord over four chunks relative to native",
+            "value": 2.461,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > set > BigSet",
+            "value": 56.611,
+            "range": "±1.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > set > BigSet relative to native",
+            "value": 0.945,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > set > native Set",
+            "value": 59.834,
+            "range": "±3.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > set > BigSet over four chunks",
+            "value": 73.218,
+            "range": "±0.6%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > set > BigSet over four chunks relative to native",
+            "value": 1.227,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > map > BigMap",
+            "value": 60.041,
+            "range": "±1.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > map > BigMap relative to native",
+            "value": 0.932,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > map > native Map",
+            "value": 64.531,
+            "range": "±3.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > map > BigMap over four chunks",
+            "value": 76.043,
+            "range": "±0.8%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > map > BigMap over four chunks relative to native",
+            "value": 1.184,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > record > BigRecord",
+            "value": 62.203,
+            "range": "±1.4%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > record > BigRecord relative to native",
+            "value": 0.797,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > record > BigRecord over four chunks",
+            "value": 76.432,
+            "range": "±1.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys > record > BigRecord over four chunks relative to native",
+            "value": 0.987,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys > record > plain object",
+            "value": 77.71,
+            "range": "±4.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > native Set",
+            "value": 1375.838,
+            "range": "±2.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > BigSet",
+            "value": 1361.177,
+            "range": "±1.9%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > BigSet relative to native",
+            "value": 1.034,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > set > BigSet over four chunks",
+            "value": 1606.794,
+            "range": "±2.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > set > BigSet over four chunks relative to native",
+            "value": 1.141,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > map > BigMap",
+            "value": 1471.717,
+            "range": "±1.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > map > BigMap relative to native",
+            "value": 0.959,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > map > native Map",
+            "value": 1485.261,
+            "range": "±3.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > map > BigMap over four chunks",
+            "value": 1859.35,
+            "range": "±1.5%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > map > BigMap over four chunks relative to native",
+            "value": 1.198,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > record > BigRecord",
+            "value": 1306.647,
+            "range": "±1.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > record > BigRecord relative to native",
+            "value": 0.918,
+            "unit": "× native"
+          },
+          {
+            "name": "1M keys > record > plain object",
+            "value": 1414.214,
+            "range": "±2.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > record > BigRecord over four chunks",
+            "value": 1754.746,
+            "range": "±1.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "1M keys > record > BigRecord over four chunks relative to native",
+            "value": 1.233,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet",
+            "value": 53.752,
+            "range": "±1.4%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet relative to native",
+            "value": 0.97,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > native Set",
+            "value": 55.314,
+            "range": "±3.1%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet over four chunks",
+            "value": 57.192,
+            "range": "±1.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > set > BigSet over four chunks relative to native",
+            "value": 1.03,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap",
+            "value": 57.244,
+            "range": "±1.3%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap relative to native",
+            "value": 0.924,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap over four chunks",
+            "value": 59.488,
+            "range": "±1.0%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > BigMap over four chunks relative to native",
+            "value": 0.959,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > map > native Map",
+            "value": 62.148,
+            "range": "±6.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord",
+            "value": 86.237,
+            "range": "±1.6%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord relative to native",
+            "value": 0.738,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord over four chunks",
+            "value": 88.276,
+            "range": "±1.2%",
+            "unit": "ms"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > BigRecord over four chunks relative to native",
+            "value": 0.751,
+            "unit": "× native"
+          },
+          {
+            "name": "100k keys, iterated and deleted > record > plain object",
+            "value": 116.333,
+            "range": "±4.0%",
             "unit": "ms"
           }
         ]

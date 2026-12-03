@@ -6,10 +6,17 @@ import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
 
 type StringMap = BigMap<string, number | undefined> | BigRecord<number | undefined>;
 
-describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }[]> [
-  { name: 'BigMap', createMap: maxChunkSize => new BigMap(maxChunkSize) },
-  { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize) },
-])('$name', ({ name, createMap }) => {
+// Annotated rather than cast, so the compiler checks the constructors, which `implements Map` leaves out.
+const mapClasses: {
+  name: string;
+  createMap: (maxChunkSize?: number) => StringMap;
+  NativeLikeMap: new (entries?: Iterable<readonly [string, number]> | null) => Map<string, number>;
+}[] = [
+  { name: 'BigMap', createMap: maxChunkSize => new BigMap(maxChunkSize), NativeLikeMap: BigMap },
+  { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize), NativeLikeMap: BigRecord },
+];
+
+describe.each(mapClasses)('$name', ({ name, createMap, NativeLikeMap }) => {
   it('returns itself from setting, as a native Map does', () => {
     const map = createMap();
     expect(map.set('a', 1).set('b', 2)).toBe(map);
@@ -20,6 +27,11 @@ describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }
 
   it(`is tagged as a ${name}`, () => {
     expect(Object.prototype.toString.call(createMap())).toBe(`[object ${name}]`);
+  });
+
+  it('is constructed from entries, as a native Map is', () => {
+    expect([ ...new NativeLikeMap([[ 'a', 1 ], [ 'b', 2 ], [ 'a', 3 ]]) ]).toEqual([[ 'a', 3 ], [ 'b', 2 ]]);
+    expect(new NativeLikeMap(null).size).toBe(0);
   });
 
   describe('over several chunks', () => {

@@ -24,6 +24,13 @@ describe('BigSet', () => {
     expect(Object.prototype.toString.call(new BigSet())).toBe('[object BigSet]');
   });
 
+  it('is constructed from values, as a native Set is', () => {
+    // Annotated rather than cast, so the compiler checks the constructor, which `implements Set` leaves out.
+    const NativeLikeSet: new (values?: Iterable<string> | null) => Set<string> = BigSet;
+    expect([ ...new NativeLikeSet([ 'a', 'b', 'a' ]) ]).toEqual([ 'a', 'b' ]);
+    expect(new NativeLikeSet(null).size).toBe(0);
+  });
+
   it('holds more values than a native Set, also after deleting from one at its maximum size', () => {
     const set = new BigSet<number>();
     for (let value = 0; value < MAX_NATIVE_COLLECTION_SIZE - 1; value++) {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ISetLike } from '../lib/BigSet.js';
 import { BigSet } from '../lib/BigSet.js';
 import { MAX_NATIVE_COLLECTION_SIZE } from '../lib/ChunkedCollection.js';
-import { pinCounts } from '../lib/chunkPins.js';
+import { isPinned } from '../lib/chunkPins.js';
 import { getChunkKeys } from './chunkedCollections.js';
 
 describe('BigSet', () => {
@@ -114,7 +114,7 @@ describe('BigSet', () => {
       expect(set.isDisjointFrom(other)).toBe(false);
       expect(set.isDisjointFrom(new Set([ 0, 6, 7, 8, 9, 1 ]))).toBe(false);
       expect(set.isSubsetOf(new Set([ 0, 6, 7, 8, 9, 2 ]))).toBe(false);
-      expect([ ...set['chunks'], ...other['chunks'] ].some(chunk => pinCounts.has(chunk))).toBe(false);
+      expect([ ...set['chunks'], ...other['chunks'] ].some(isPinned)).toBe(false);
     });
 
     it('copies itself chunk by chunk, without the room of deleted values', () => {

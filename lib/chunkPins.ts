@@ -1,14 +1,16 @@
-/**
- * The number of ongoing iterations within each chunk of any chunked collection, which keep the chunk from being merged.
- * It is shared and weak, so collections take no memory for iterations until they are iterated.
- */
-export const pinCounts = new WeakMap<object, number>();
+// The number of ongoing iterations within each chunk of any collection, which keep the chunk from being merged.
+// Shared and weak, so collections take no memory for iterations until they are iterated.
+const pinCounts = new WeakMap<object, number>();
+// For each removed chunk that iterations were within, the chunk at which these continue.
+const successors = new WeakMap<object, object>();
 
 /**
- * For each removed chunk that iterations were within, the chunk at which these continue.
- * Removal is safe where merging is not, as a removed chunk has no entries left to visit.
+ * @param chunk A chunk.
+ * @return If iterations are within the chunk, which keeps it from being merged.
  */
-export const successors = new WeakMap<object, object>();
+export function isPinned(chunk: object): boolean {
+  return pinCounts.has(chunk);
+}
 
 /**
  * Keep a chunk from being merged, as iterations are within it.
@@ -17,6 +19,22 @@ export const successors = new WeakMap<object, object>();
  */
 export function pin(chunk: object, count = 1): void {
   pinCounts.set(chunk, (pinCounts.get(chunk) ?? 0) + count);
+}
+
+/**
+ * Release the pin of an iteration.
+ * @param pinnedChunk The chunk that the iteration pinned, which may have been removed since.
+ * @return The chunk that held the pin if no iteration is within it anymore, or else undefined.
+ */
+export function unpin<TChunk extends object>(pinnedChunk: TChunk): TChunk | undefined {
+  const chunk = followSuccessors(pinnedChunk);
+  const pinCount = pinCounts.get(chunk)! - 1;
+  if (pinCount > 0) {
+    pinCounts.set(chunk, pinCount);
+    return undefined;
+  }
+  pinCounts.delete(chunk);
+  return chunk;
 }
 
 /**

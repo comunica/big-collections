@@ -61,7 +61,7 @@ function benchNativeSet({ lookupRounds }: IBenchmarkOptions): () => void {
 
 function benchBigSet({ lookupRounds, maxChunkSize }: IBenchmarkOptions): () => void {
   return () => {
-    const set = new BigSet<string>(maxChunkSize);
+    const set = new BigSet<string>(undefined, maxChunkSize);
     for (const key of insertKeys) {
       set.add(key);
     }
@@ -97,7 +97,7 @@ function benchNativeMap({ lookupRounds }: IBenchmarkOptions): () => void {
 
 function benchBigMap({ lookupRounds, maxChunkSize }: IBenchmarkOptions): () => void {
   return () => {
-    const map = new BigMap<string, number>(maxChunkSize);
+    const map = new BigMap<string, number>(undefined, maxChunkSize);
     for (const [ index, key ] of insertKeys.entries()) {
       map.set(key, index);
     }
@@ -133,7 +133,7 @@ function benchPlainObject({ lookupRounds }: IBenchmarkOptions): () => void {
 
 function benchBigRecord({ lookupRounds, maxChunkSize }: IBenchmarkOptions): () => void {
   return () => {
-    const record = new BigRecord<number>(maxChunkSize);
+    const record = new BigRecord<number>(undefined, maxChunkSize);
     for (const [ index, key ] of insertKeys.entries()) {
       record.set(key, index);
     }
@@ -170,7 +170,7 @@ function benchNativeSetDeletions(): () => void {
 
 function benchBigSetDeletions({ maxChunkSize }: IBenchmarkOptions): () => void {
   return () => {
-    const set = new BigSet<string>(maxChunkSize);
+    const set = new BigSet<string>(undefined, maxChunkSize);
     for (const key of insertKeys) {
       set.add(key);
     }
@@ -208,7 +208,7 @@ function benchNativeMapDeletions(): () => void {
 
 function benchBigMapDeletions({ maxChunkSize }: IBenchmarkOptions): () => void {
   return () => {
-    const map = new BigMap<string, number>(maxChunkSize);
+    const map = new BigMap<string, number>(undefined, maxChunkSize);
     for (const [ index, key ] of insertKeys.entries()) {
       map.set(key, index);
     }
@@ -247,7 +247,7 @@ function benchPlainObjectDeletions(): () => void {
 
 function benchBigRecordDeletions({ maxChunkSize }: IBenchmarkOptions): () => void {
   return () => {
-    const record = new BigRecord<number>(maxChunkSize);
+    const record = new BigRecord<number>(undefined, maxChunkSize);
     for (const [ index, key ] of insertKeys.entries()) {
       record.set(key, index);
     }
@@ -276,9 +276,9 @@ function useAllCollectionTypes(): void {
   const keys = createIris(1_000, 'warmup');
   // Spreads the keys over one and over four chunks, as the benchmarks do.
   for (const maxChunkSize of [ undefined, keys.length / 4 ]) {
-    const set = new BigSet<string>(maxChunkSize);
-    const map = new BigMap<string, number>(maxChunkSize);
-    const record = new BigRecord<number>(maxChunkSize);
+    const set = new BigSet<string>(undefined, maxChunkSize);
+    const map = new BigMap<string, number>(undefined, maxChunkSize);
+    const record = new BigRecord<number>(undefined, maxChunkSize);
     for (const [ index, key ] of keys.entries()) {
       set.add(key);
       map.set(key, index);

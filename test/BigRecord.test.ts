@@ -16,10 +16,7 @@ describe('BigRecord', () => {
   });
 
   it('iterates over keys that are array indexes first within each chunk', () => {
-    const record = new BigRecord<number>(4);
-    for (const [ index, key ] of [ 'b', '2', 'a', '1', 'c', '0' ].entries()) {
-      record.set(key, index);
-    }
+    const record = new BigRecord([ 'b', '2', 'a', '1', 'c', '0' ].map((key, index) => [ key, index ]), 4);
     expect([ ...record.keys() ]).toEqual([ '1', '2', 'b', 'a', '0', 'c' ]);
   });
 });

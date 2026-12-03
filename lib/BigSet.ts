@@ -22,6 +22,17 @@ function keysOf<TValue>(setLike: ISetLike<TValue>): Iterable<TValue> {
  * A set without the limit of 2^24 values of a native Set, as it spreads its values over multiple native Sets.
  */
 export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue>> implements Set<TValue> {
+  /**
+   * @param values The values to add through {@link add}, as a native Set does.
+   * @param maxChunkSize The number of values after which a next chunk is started.
+   */
+  public constructor(values?: Iterable<TValue> | null, maxChunkSize?: number) {
+    super(maxChunkSize);
+    for (const value of values ?? []) {
+      this.add(value);
+    }
+  }
+
   public get [Symbol.toStringTag](): string {
     return 'BigSet';
   }
@@ -94,11 +105,7 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue
    * @return A new set with the values that are both in this set and in the given object.
    */
   public intersection<TOther>(other: ISetLike<TOther>): BigSet<TValue & TOther> {
-    const intersection = new BigSet<TValue & TOther>(this.maxChunkSize);
-    for (const value of this.iterateCommonValues(other)) {
-      intersection.add(value);
-    }
-    return intersection;
+    return new BigSet(this.iterateCommonValues(other), this.maxChunkSize);
   }
 
   /**
@@ -211,7 +218,7 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue
    * @return A new set with the values of this set.
    */
   private clone<TOther = never>(): BigSet<TValue | TOther> {
-    return <BigSet<TValue | TOther>> this.copyInto(new BigSet<TValue>(this.maxChunkSize));
+    return <BigSet<TValue | TOther>> this.copyInto(new BigSet<TValue>(undefined, this.maxChunkSize));
   }
 
   /**

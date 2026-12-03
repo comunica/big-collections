@@ -137,17 +137,17 @@ function runRandomOperations(subject: ISubject, options: IRunOptions): void {
 describe.each(<{ name: string; createSubject: (maxChunkSize: number) => ISubject; insertWhileIterating: boolean }[]> [
   {
     name: 'BigSet',
-    createSubject: maxChunkSize => createSetSubject(new LimitedBigSet(maxChunkSize)),
+    createSubject: maxChunkSize => createSetSubject(new LimitedBigSet(undefined, maxChunkSize)),
     insertWhileIterating: true,
   },
   {
     name: 'BigMap',
-    createSubject: maxChunkSize => createMapSubject(new LimitedBigMap(maxChunkSize)),
+    createSubject: maxChunkSize => createMapSubject(new LimitedBigMap(undefined, maxChunkSize)),
     insertWhileIterating: true,
   },
   {
     name: 'BigRecord',
-    createSubject: maxChunkSize => createMapSubject(new LimitedBigRecord(maxChunkSize)),
+    createSubject: maxChunkSize => createMapSubject(new LimitedBigRecord(undefined, maxChunkSize)),
     // Like plain objects, records do not necessarily visit keys that are inserted while iterating.
     insertWhileIterating: false,
   },

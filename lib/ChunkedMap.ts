@@ -18,7 +18,7 @@ export abstract class ChunkedMap<
   TChunk extends IMapChunk<TKey, TValue>,
 > extends ChunkedCollection<TKey, TValue, TChunk> {
   /**
-   * @param entries The pairs of a key and its value to set, as a native Map takes.
+   * @param entries The pairs of a key and its value to set through {@link set}, as a native Map does.
    * @param maxChunkSize The number of entries after which a next chunk is started.
    */
   public constructor(entries?: Iterable<readonly [TKey, TValue]> | null, maxChunkSize?: number) {

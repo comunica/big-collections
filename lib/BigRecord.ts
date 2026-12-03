@@ -16,7 +16,7 @@ export class BigRecord<TValue> extends ChunkedMap<string, TValue, RecordChunk<TV
   }
 
   /**
-   * @param entries The pairs of a key and its value to set, as a native Map takes.
+   * @param entries The pairs of a key and its value to set through {@link set}, as a native Map does.
    * @param maxChunkSize The number of entries after which a next object is started.
    */
   public constructor(entries?: Iterable<readonly [string, TValue]> | null, maxChunkSize = MAX_RECORD_CHUNK_SIZE) {

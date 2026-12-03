@@ -23,7 +23,7 @@ function keysOf<TValue>(setLike: ISetLike<TValue>): Iterable<TValue> {
  */
 export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue>> implements Set<TValue> {
   /**
-   * @param values The values to add, as a native Set takes.
+   * @param values The values to add through {@link add}, as a native Set does.
    * @param maxChunkSize The number of values after which a next chunk is started.
    */
   public constructor(values?: Iterable<TValue> | null, maxChunkSize?: number) {

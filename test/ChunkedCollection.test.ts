@@ -163,14 +163,23 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect([ ...ended ].join('')).toBe('abcdefghi');
       const closed = collection.keys();
       expect(closed.next().value).toBe('a');
-      expect(closed.return!()).toEqual({ value: undefined, done: true });
+      expect(closed.return(undefined)).toEqual({ value: undefined, done: true });
       const unstarted = collection.keys();
-      unstarted.return!();
+      unstarted.return(undefined);
+      const thrown = collection.keys();
+      thrown.next();
+      expect(() => thrown.throw(new Error('stop'))).toThrow('stop');
+      const disposed = collection.keys();
+      disposed.next();
+      disposed[Symbol.dispose]();
       insert('j');
-      expect([ ended.next(), closed.next(), unstarted.next() ]).toEqual(Array.from(
-        { length: 3 },
+      expect([ ended, closed, unstarted, thrown, disposed ].map(iterator => iterator.next())).toEqual(Array.from(
+        { length: 5 },
         () => ({ value: undefined, done: true }),
       ));
+      // The closed iterations released their chunks, which merge again.
+      change('-bcdefghi');
+      expect(writeChunks()).toBe('aj');
     });
 
     it('inherits the methods of native iterators', () => {
@@ -191,7 +200,7 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       for (let count = 0; count < 20_000; count++) {
         collection.clear();
       }
-      iterator.return!();
+      iterator.return(undefined);
       // Chunks are merged again, as the iteration was closed.
       change('+klmno -klm');
       expect(writeChunks()).toBe('no');

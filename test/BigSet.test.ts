@@ -62,6 +62,66 @@ describe('BigSet', () => {
     });
   });
 
+  describe('with chunks of which iterators read their values anew on each step', () => {
+    /**
+     * A Set of which iterators throw on reaching 'throw', and on being closed while it holds 'throw on close'.
+     */
+    class LiveSet extends Set<string> {
+      public override values(): SetIterator<string> {
+        let index = 0;
+        const iterator = {
+          next: (): IteratorResult<string, undefined> => {
+            const value = [ ...this ][index++];
+            if (value === 'throw') {
+              throw new Error('broken next');
+            }
+            return value === undefined ? { value, done: true } : { value, done: false };
+          },
+          return: (): IteratorResult<string, undefined> => {
+            if (this.has('throw on close')) {
+              throw new Error('broken return');
+            }
+            return { value: undefined, done: true };
+          },
+          [Symbol.iterator]: () => iterator,
+        };
+        return <SetIterator<string>> <unknown> iterator;
+      }
+    }
+
+    /**
+     * A BigSet of {@link LiveSet} chunks.
+     */
+    class LiveBigSet extends BigSet<string> {
+      protected override createChunk(): Set<string> {
+        return new LiveSet();
+      }
+    }
+
+    it('stays done, also when values are added afterwards', () => {
+      const set = new LiveBigSet([ 'a' ]);
+      const iterator = set.values();
+      expect(iterator.next()).toEqual({ value: 'a', done: false });
+      expect(iterator.next()).toEqual({ value: undefined, done: true });
+      set.add('b');
+      expect(iterator.next()).toEqual({ value: undefined, done: true });
+    });
+
+    it('releases its chunk when the iterator of a chunk throws', () => {
+      const set = new LiveBigSet([ 'a', 'throw', 'b' ]);
+      expect(() => [ ...set ]).toThrow('broken next');
+      expect(set['chunks'].some(isPinned)).toBe(false);
+    });
+
+    it('releases its chunk when closing the iterator of a chunk throws', () => {
+      const set = new LiveBigSet([ 'a', 'throw on close' ]);
+      const iterator = set.values();
+      iterator.next();
+      expect(() => iterator.return(undefined)).toThrow('broken return');
+      expect(set['chunks'].some(isPinned)).toBe(false);
+    });
+  });
+
   describe('combined with a set-like object', () => {
     const small = new Set([ 4, 9, 1 ]);
     const large = new Set([ 9, 8, 5, 7, 6, 2, 0 ]);

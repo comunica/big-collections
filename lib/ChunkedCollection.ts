@@ -90,7 +90,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the keys in insertion order.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public keys(): IteratorObject<TKey, undefined, unknown> {
+  public keys(): Generator<TKey, undefined, unknown> {
     return new ChunkedCollectionIterator(this.iterateChunks(), iterateKeys);
   }
 
@@ -98,7 +98,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the values in insertion order of their keys.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public values(): IteratorObject<TValue, undefined, unknown> {
+  public values(): Generator<TValue, undefined, unknown> {
     return new ChunkedCollectionIterator(this.iterateChunks(), iterateValues);
   }
 
@@ -106,7 +106,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the pairs of a key and its value in insertion order.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public entries(): IteratorObject<[TKey, TValue], undefined, unknown> {
+  public entries(): Generator<[TKey, TValue], undefined, unknown> {
     return new ChunkedCollectionIterator(this.iterateChunks(), iterateEntries);
   }
 
@@ -315,12 +315,11 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
  * Written by hand, as generators iterate several times slower; shared by all collections,
  * so it iterates slower once it has seen the iterators of several kinds of chunks.
  */
-class ChunkedCollectionIterator<TChunk, TItem> implements IteratorObject<TItem, undefined, unknown> {
-  // The iterator over the items of the current chunk, from the first call of next until the iteration is closed.
+class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TItem, undefined, unknown> {
+  // The iterator over the items of the current chunk, while the iteration is within it.
   private chunkItems: Iterator<TItem> | undefined;
-  // Inherited from the prototype of native iterators, the latter where the platform has it.
+  // Inherited from the prototype of native iterators.
   declare public [Symbol.iterator]: () => this;
-  declare public [Symbol.dispose]: () => void;
 
   /**
    * @param chunks The iteration over the chunks, which pins the current one from the first call of next.
@@ -332,18 +331,27 @@ class ChunkedCollectionIterator<TChunk, TItem> implements IteratorObject<TItem, 
   ) {}
 
   public next(): IteratorResult<TItem, undefined> {
-    while (true) {
-      if (this.chunkItems) {
-        const result = this.chunkItems.next();
-        if (!result.done) {
-          return result;
+    try {
+      while (true) {
+        if (this.chunkItems) {
+          const result = this.chunkItems.next();
+          if (!result.done) {
+            return result;
+          }
         }
+        const chunk = this.chunks.next();
+        if (chunk.done) {
+          // Keeps the iteration done, also over chunks of which iterators would produce entries added since.
+          this.chunkItems = undefined;
+          return { value: undefined, done: true };
+        }
+        this.chunkItems = this.iterateChunk(chunk.value);
       }
-      const chunk = this.chunks.next();
-      if (chunk.done) {
-        return { value: undefined, done: true };
-      }
-      this.chunkItems = this.iterateChunk(chunk.value);
+    } catch (error: unknown) {
+      // Releases the chunk, as a generator does when an iterator that it delegates to throws.
+      this.chunkItems = undefined;
+      this.chunks.return();
+      throw error;
     }
   }
 
@@ -352,10 +360,30 @@ class ChunkedCollectionIterator<TChunk, TItem> implements IteratorObject<TItem, 
    * @return A result that is done.
    */
   public return(): IteratorReturnResult<undefined> {
-    this.chunkItems?.return?.();
+    const chunkItems = this.chunkItems;
     this.chunkItems = undefined;
-    this.chunks.return();
+    try {
+      chunkItems?.return?.();
+    } finally {
+      this.chunks.return();
+    }
     return { value: undefined, done: true };
+  }
+
+  /**
+   * End the iteration with an error, as a generator does that does not catch it.
+   * @param error The error to throw.
+   */
+  public throw(error: unknown): never {
+    this.return();
+    throw error;
+  }
+
+  /**
+   * End the iteration, so `using` closes it.
+   */
+  public [Symbol.dispose](): void {
+    this.return();
   }
 }
 

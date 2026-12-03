@@ -1,15 +1,5 @@
 import { followSuccessors, isPinned, movePins, pin, unpin } from './chunkPins.js';
-
-// Iterate over the keys, values, or entries of a chunk; defined once, so iterating allocates no function.
-function iterateKeys<TKey, TValue>(chunk: IChunk<TKey, TValue>): Iterator<TKey> {
-  return chunk.keys()[Symbol.iterator]();
-}
-function iterateValues<TKey, TValue>(chunk: IChunk<TKey, TValue>): Iterator<TValue> {
-  return chunk.values()[Symbol.iterator]();
-}
-function iterateEntries<TKey, TValue>(chunk: IChunk<TKey, TValue>): Iterator<[TKey, TValue]> {
-  return chunk.entries()[Symbol.iterator]();
-}
+import { keepHiddenClassesAlive } from './keepHiddenClassesAlive.js';
 
 /**
  * The maximum number of entries of a native Map or Set in V8.
@@ -91,7 +81,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
   public keys(): Generator<TKey, undefined, unknown> {
-    return new ChunkedCollectionIterator(this.iterateChunks(), iterateKeys);
+    return new KeyIterator<TKey, TValue, TChunk>(this.iterateChunks());
   }
 
   /**
@@ -99,7 +89,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
   public values(): Generator<TValue, undefined, unknown> {
-    return new ChunkedCollectionIterator(this.iterateChunks(), iterateValues);
+    return new ValueIterator<TKey, TValue, TChunk>(this.iterateChunks());
   }
 
   /**
@@ -107,7 +97,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
   public entries(): Generator<[TKey, TValue], undefined, unknown> {
-    return new ChunkedCollectionIterator(this.iterateChunks(), iterateEntries);
+    return new EntryIterator<TKey, TValue, TChunk>(this.iterateChunks());
   }
 
   /**
@@ -312,48 +302,24 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
 
 /**
  * Iterates over the items of the chunks that an iteration over chunks produces, one by one.
- * Written by hand, as generators iterate several times slower; shared by all collections,
- * so it iterates slower once it has seen the iterators of several kinds of chunks.
+ * Written by hand, as generators iterate several times slower.
  */
-class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TItem, undefined, unknown> {
+abstract class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TItem, undefined, unknown> {
   // The iterator over the items of the current chunk, while the iteration is within it.
-  private chunkItems: Iterator<TItem> | undefined;
+  protected chunkItems: Iterator<TItem> | undefined;
   // Inherited from the prototype of native iterators.
   declare public [Symbol.iterator]: () => this;
 
   /**
    * @param chunks The iteration over the chunks, which pins the current one from the first call of next.
-   * @param iterateChunk The function that iterates over the items of a chunk.
    */
-  public constructor(
-    private readonly chunks: Generator<TChunk, void, undefined>,
-    private readonly iterateChunk: (chunk: TChunk) => Iterator<TItem>,
-  ) {}
+  public constructor(private readonly chunks: Generator<TChunk, void, undefined>) {}
 
-  public next(): IteratorResult<TItem, undefined> {
-    try {
-      while (true) {
-        if (this.chunkItems) {
-          const result = this.chunkItems.next();
-          if (!result.done) {
-            return result;
-          }
-        }
-        const chunk = this.chunks.next();
-        if (chunk.done) {
-          // Keeps the iteration done, also over chunks of which iterators would produce entries added since.
-          this.chunkItems = undefined;
-          return { value: undefined, done: true };
-        }
-        this.chunkItems = this.iterateChunk(chunk.value);
-      }
-    } catch (error: unknown) {
-      // Releases the chunk, as a generator does when an iterator that it delegates to throws.
-      this.chunkItems = undefined;
-      this.chunks.return();
-      throw error;
-    }
-  }
+  /**
+   * Produce the next item. Each subclass implements it, so V8 optimizes it for the chunk iterators of one kind of item.
+   * @return The next item, or done once all chunks are visited or the iteration was closed.
+   */
+  public abstract next(): IteratorResult<TItem, undefined>;
 
   /**
    * End the iteration, which releases its chunk.
@@ -385,7 +351,102 @@ class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TItem, undef
   public [Symbol.dispose](): void {
     this.return();
   }
+
+  /**
+   * Move on to the next chunk that has items, or else end the iteration.
+   * @return The first item of that chunk, or done.
+   */
+  protected nextChunk(): IteratorResult<TItem, undefined> {
+    for (let chunk = this.chunks.next(); !chunk.done; chunk = this.chunks.next()) {
+      this.chunkItems = this.iterateChunk(chunk.value);
+      const result = this.chunkItems.next();
+      if (!result.done) {
+        return result;
+      }
+    }
+    // Keeps the iteration done, also over chunks of which iterators would produce entries added since.
+    this.chunkItems = undefined;
+    return { value: undefined, done: true };
+  }
+
+  /**
+   * End the iteration because the iterator of a chunk threw, as a generator that delegates to it does.
+   * @param error The error that the iterator threw.
+   */
+  protected fail(error: unknown): never {
+    this.chunkItems = undefined;
+    this.chunks.return();
+    throw error;
+  }
+
+  /**
+   * @param chunk A chunk.
+   * @return An iterator over its items.
+   */
+  protected abstract iterateChunk(chunk: TChunk): Iterator<TItem>;
 }
+
+/**
+ * Iterates over the keys of the chunks of a collection.
+ */
+class KeyIterator<TKey, TValue, TChunk extends IChunk<TKey, TValue>> extends ChunkedCollectionIterator<TChunk, TKey> {
+  // Warning: duplicated in {@link ValueIterator} and {@link EntryIterator} for performance reasons. Keep them in tune!
+  public next(): IteratorResult<TKey, undefined> {
+    try {
+      const result = this.chunkItems?.next();
+      return result && !result.done ? result : this.nextChunk();
+    } catch (error: unknown) {
+      return this.fail(error);
+    }
+  }
+
+  protected iterateChunk(chunk: TChunk): Iterator<TKey> {
+    return chunk.keys()[Symbol.iterator]();
+  }
+}
+
+/**
+ * Iterates over the values of the chunks of a collection.
+ */
+class ValueIterator<TKey, TValue, TChunk extends IChunk<TKey, TValue>>
+  extends ChunkedCollectionIterator<TChunk, TValue> {
+  // Warning: duplicated in {@link KeyIterator} and {@link EntryIterator} for performance reasons. Keep them in tune!
+  public next(): IteratorResult<TValue, undefined> {
+    try {
+      const result = this.chunkItems?.next();
+      return result && !result.done ? result : this.nextChunk();
+    } catch (error: unknown) {
+      return this.fail(error);
+    }
+  }
+
+  protected iterateChunk(chunk: TChunk): Iterator<TValue> {
+    return chunk.values()[Symbol.iterator]();
+  }
+}
+
+/**
+ * Iterates over the pairs of a key and its value of the chunks of a collection.
+ */
+class EntryIterator<TKey, TValue, TChunk extends IChunk<TKey, TValue>>
+  extends ChunkedCollectionIterator<TChunk, [TKey, TValue]> {
+  // Warning: duplicated in {@link KeyIterator} and {@link ValueIterator} for performance reasons. Keep them in tune!
+  public next(): IteratorResult<[TKey, TValue], undefined> {
+    try {
+      const result = this.chunkItems?.next();
+      return result && !result.done ? result : this.nextChunk();
+    } catch (error: unknown) {
+      return this.fail(error);
+    }
+  }
+
+  protected iterateChunk(chunk: TChunk): Iterator<[TKey, TValue]> {
+    return chunk.entries()[Symbol.iterator]();
+  }
+}
+
+const noChunks = (function* (): Generator<never, void, undefined> {})();
+keepHiddenClassesAlive(new KeyIterator(noChunks), new ValueIterator(noChunks), new EntryIterator(noChunks));
 
 // Gives the iterators the methods of native ones, such as map and take, where the platform has them.
 Object.setPrototypeOf(

@@ -118,7 +118,7 @@ Mean time to insert all keys, iterate over them, and then delete those and as ma
 | 100k | plain object / `BigRecord` | 182 ms | 152 ms (0.84×) | 157 ms (0.86×)               | 2.3–5.9% |
 
 Iterating over a `BigSet` or a `BigMap`, with `for...of` or `forEach`, takes about as long per entry as over a native one,
-or up to twice as long once several kinds of collections are iterated, plus about 0.15 µs per iteration.
+plus about 0.1 µs per iteration.
 Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object:
 it takes much longer per entry than iterating over a `BigMap`, and lists all keys of a chunk before visiting its first.
 

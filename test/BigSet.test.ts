@@ -67,17 +67,29 @@ describe('BigSet', () => {
      * A Set of which iterators throw on reaching 'throw', and on being closed while it holds 'throw on close'.
      */
     class LiveSet extends Set<string> {
+      public override keys(): SetIterator<string> {
+        return this.iterate(value => value);
+      }
+
       public override values(): SetIterator<string> {
+        return this.iterate(value => value);
+      }
+
+      public override entries(): SetIterator<[string, string]> {
+        return this.iterate(value => [ value, value ]);
+      }
+
+      private iterate<TItem>(toItem: (value: string) => TItem): SetIterator<TItem> {
         let index = 0;
         const iterator = {
-          next: (): IteratorResult<string, undefined> => {
+          next: (): IteratorResult<TItem, undefined> => {
             const value = [ ...this ][index++];
             if (value === 'throw') {
               throw new Error('broken next');
             }
-            return value === undefined ? { value, done: true } : { value, done: false };
+            return value === undefined ? { value, done: true } : { value: toItem(value), done: false };
           },
-          return: (): IteratorResult<string, undefined> => {
+          return: (): IteratorResult<TItem, undefined> => {
             if (this.has('throw on close')) {
               throw new Error('broken return');
             }
@@ -85,7 +97,7 @@ describe('BigSet', () => {
           },
           [Symbol.iterator]: () => iterator,
         };
-        return <SetIterator<string>> <unknown> iterator;
+        return <SetIterator<TItem>> <unknown> iterator;
       }
     }
 
@@ -109,7 +121,9 @@ describe('BigSet', () => {
 
     it('releases its chunk when the iterator of a chunk throws', () => {
       const set = new LiveBigSet([ 'a', 'throw', 'b' ]);
-      expect(() => [ ...set ]).toThrow('broken next');
+      expect(() => [ ...set.keys() ]).toThrow('broken next');
+      expect(() => [ ...set.values() ]).toThrow('broken next');
+      expect(() => [ ...set.entries() ]).toThrow('broken next');
       expect(set['chunks'].some(isPinned)).toBe(false);
     });
 

@@ -9,13 +9,17 @@ type StringMap = BigMap<string, number | undefined> | BigRecord<number | undefin
 describe.each(<{ name: string; createMap: (maxChunkSize?: number) => StringMap }[]> [
   { name: 'BigMap', createMap: maxChunkSize => new BigMap(maxChunkSize) },
   { name: 'BigRecord', createMap: maxChunkSize => new BigRecord(maxChunkSize) },
-])('$name', ({ createMap }) => {
+])('$name', ({ name, createMap }) => {
   it('returns itself from setting, as a native Map does', () => {
     const map = createMap();
     expect(map.set('a', 1).set('b', 2)).toBe(map);
     expect(map.get('a')).toBe(1);
     expect(map.get('b')).toBe(2);
     expect(map.get('c')).toBeUndefined();
+  });
+
+  it(`is tagged as a ${name}`, () => {
+    expect(Object.prototype.toString.call(createMap())).toBe(`[object ${name}]`);
   });
 
   describe('over several chunks', () => {

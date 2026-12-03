@@ -21,7 +21,11 @@ function keysOf<TValue>(setLike: ISetLike<TValue>): Iterable<TValue> {
 /**
  * A set without the limit of 2^24 values of a native Set, as it spreads its values over multiple native Sets.
  */
-export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue>> {
+export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue>> implements Set<TValue> {
+  public get [Symbol.toStringTag](): string {
+    return 'BigSet';
+  }
+
   /**
    * Add the given value if this set does not contain it yet.
    * @param value The value to add.
@@ -67,7 +71,7 @@ export class BigSet<TValue> extends ChunkedCollection<TValue, TValue, Set<TValue
    * Iterate over the values in insertion order.
    * @return The iterator of {@link values}.
    */
-  public [Symbol.iterator](): Generator<TValue, void, undefined> {
+  public [Symbol.iterator](): Generator<TValue, undefined, unknown> {
     return this.values();
   }
 

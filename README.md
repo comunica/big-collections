@@ -65,8 +65,10 @@ The collections have the methods of their native counterparts:
 * `BigMap` and `BigRecord`: `get`, `set`, `has`, `delete`, `clear`, `size`, `getOrInsert`, `getOrInsertComputed`,
   `keys`, `values`, `entries`, and `forEach`.
 
-All of them are iterable. They differ from their native counterparts as follows:
+All of them are iterable, and their types implement `Set` or `Map`, so they can be passed where those are expected.
+They differ from their native counterparts as follows:
 
+* `instanceof Set` and `instanceof Map` are false.
 * The methods that combine a `BigSet` with a set-like object, such as a native `Set`, return a `BigSet`.
 * `BigRecord` has the methods of a map, as plain objects have none.
 

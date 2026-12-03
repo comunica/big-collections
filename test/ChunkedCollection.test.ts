@@ -169,7 +169,7 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       for (let count = 0; count < 20_000; count++) {
         collection.clear();
       }
-      iterator.return();
+      iterator.return(undefined);
       // Chunks are merged again, as the iteration was closed.
       change('+klmno -klm');
       expect(writeChunks()).toBe('no');

@@ -10,7 +10,11 @@ export const MAX_RECORD_CHUNK_SIZE = 2 ** 22;
  * A map from strings to values without the size limits of a plain object, as it spreads its entries over objects.
  * It iterates as plain objects do: array indexes can come first, and entries that are added meanwhile can be skipped.
  */
-export class BigRecord<TValue> extends ChunkedMap<string, TValue, RecordChunk<TValue>> {
+export class BigRecord<TValue> extends ChunkedMap<string, TValue, RecordChunk<TValue>> implements Map<string, TValue> {
+  public get [Symbol.toStringTag](): string {
+    return 'BigRecord';
+  }
+
   /**
    * @param maxChunkSize The number of entries after which a next object is started.
    */

@@ -38,7 +38,7 @@ export abstract class ChunkedMap<
    * Iterate over the pairs of a key and its value in insertion order.
    * @return The iterator of {@link entries}.
    */
-  public [Symbol.iterator](): Generator<[TKey, TValue], void, undefined> {
+  public [Symbol.iterator](): Generator<[TKey, TValue], undefined, unknown> {
     return this.entries();
   }
 

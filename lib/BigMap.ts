@@ -3,7 +3,11 @@ import { ChunkedMap } from './ChunkedMap.js';
 /**
  * A map without the limit of 2^24 entries of a native Map, as it spreads its entries over multiple native Maps.
  */
-export class BigMap<TKey, TValue> extends ChunkedMap<TKey, TValue, Map<TKey, TValue>> {
+export class BigMap<TKey, TValue> extends ChunkedMap<TKey, TValue, Map<TKey, TValue>> implements Map<TKey, TValue> {
+  public get [Symbol.toStringTag](): string {
+    return 'BigMap';
+  }
+
   // Warning: duplicated in {@link BigRecord.get} for performance reasons. Duplications should stay in tune!
   public get(key: TKey): TValue | undefined {
     const value = this.firstChunk.get(key);

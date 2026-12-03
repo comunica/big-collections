@@ -83,7 +83,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the keys in insertion order.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public* keys(): Generator<TKey, void, undefined> {
+  public* keys(): Generator<TKey, undefined, unknown> {
     for (const chunk of this.iterateChunks()) {
       yield* chunk.keys();
     }
@@ -93,7 +93,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the values in insertion order of their keys.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public* values(): Generator<TValue, void, undefined> {
+  public* values(): Generator<TValue, undefined, unknown> {
     for (const chunk of this.iterateChunks()) {
       yield* chunk.values();
     }
@@ -103,7 +103,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * Iterate over the pairs of a key and its value in insertion order.
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
-  public* entries(): Generator<[TKey, TValue], void, undefined> {
+  public* entries(): Generator<[TKey, TValue], undefined, unknown> {
     for (const chunk of this.iterateChunks()) {
       yield* chunk.entries();
     }

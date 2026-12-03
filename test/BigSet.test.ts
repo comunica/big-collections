@@ -20,6 +20,10 @@ describe('BigSet', () => {
     expect([ ...set ]).toEqual([ 'a', 'b' ]);
   });
 
+  it('is tagged as a BigSet', () => {
+    expect(Object.prototype.toString.call(new BigSet())).toBe('[object BigSet]');
+  });
+
   it('holds more values than a native Set, also after deleting from one at its maximum size', () => {
     const set = new BigSet<number>();
     for (let value = 0; value < MAX_NATIVE_COLLECTION_SIZE - 1; value++) {

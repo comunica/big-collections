@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import type { BenchmarkLatency, IBenchmarkReport } from './benchmarkReports.ts';
+import type { IBenchmarkReport, IBenchmarkRuns } from './benchmarkReports.ts';
 import {
   formatRelativeMarginOfError,
   getAverageMeanRelativeToNative,
@@ -24,8 +24,17 @@ function formatRow(cells: string[]): string {
   return `| ${cells.join(' | ')} |`;
 }
 
-function formatLatency(latency: BenchmarkLatency | undefined): string {
-  return latency ? `\`${latency.mean.toFixed(1)}\` ms ${formatRelativeMarginOfError(latency)}` : 'missing';
+function formatRuns(runs: IBenchmarkRuns | undefined): string {
+  if (!runs) {
+    return 'missing';
+  }
+  const fastest = getFastest(runs);
+  const time = `\`${fastest.mean.toFixed(1)}\` ms ${formatRelativeMarginOfError(fastest)}`;
+  if (runs.latencies.length === 1) {
+    return time;
+  }
+  const slowestMean = Math.max(...runs.latencies.map(latency => latency.mean));
+  return `${time}, slowest \`${slowestMean.toFixed(1)}\` ms`;
 }
 
 function formatRatio(head: number | undefined, base: number | undefined): string {
@@ -56,13 +65,11 @@ export function renderBenchmarkComparison(
   const rows = [ ...new Set([ ...headRuns.keys(), ...baseRuns.keys() ]) ].map((name) => {
     const head = headRuns.get(name);
     const base = baseRuns.get(name);
-    const headFastest = head && getFastest(head);
-    const baseFastest = base && getFastest(base);
     return formatRow([
       `\`${name}\``,
-      formatLatency(headFastest),
-      formatLatency(baseFastest),
-      formatRatio(headFastest?.mean, baseFastest?.mean),
+      formatRuns(head),
+      formatRuns(base),
+      formatRatio(head && getFastest(head).mean, base && getFastest(base).mean),
       formatRatio(head && getAverageMeanRelativeToNative(head), base && getAverageMeanRelativeToNative(base)),
     ]);
   });
@@ -71,7 +78,8 @@ export function renderBenchmarkComparison(
     '',
     '# Benchmark results',
     '',
-    'Times are the mean per iteration and its relative margin of error, of the fastest of alternating runs per side.',
+    'Times are the mean per iteration and its relative margin of error, of the fastest of alternating runs per side,',
+    'and the mean of the slowest run. A slowest run far above the fastest shows a slow mode that only some runs hit.',
     '',
     '- Ratio: the time of this pull request divided by that of the base. Below 1 means this pull request is faster.',
     '- Ratio relative to native: the same, after dividing each time by that of the native counterpart',

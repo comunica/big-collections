@@ -122,8 +122,9 @@ as it calls the native `forEach` of each chunk.
 Iterating over a `BigRecord` is as slow as iterating over the keys of a plain object:
 it takes much longer per entry than iterating over a `BigMap`, and lists all keys of a chunk before visiting its first.
 
-CI comments on each pull request how it changes these benchmarks compared to its base,
-and charts them over [the history of `main`][benchmark history].
+CI comments on each pull request how it changes these benchmarks, and others of iteration alone, compared to its base,
+with the slowest run next to the fastest to reveal slow modes that only some processes hit.
+It charts them over [the history of `main`][benchmark history].
 
 [benchmark history]: https://comunica.github.io/big-collections/benchmarks/
 

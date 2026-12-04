@@ -5,7 +5,7 @@ import { createBenchmarkReport } from './createBenchmarkReport.js';
 const context = { headSha: 'head', baseSha: 'base', runUrl: 'https://example.org/run' };
 
 describe('renderBenchmarkComparison', () => {
-  it('compares the fastest runs of both sides, and their average relative to the native benchmark', () => {
+  it('compares the fastest runs of both sides, with their slowest, and their average relative to native', () => {
     const headReports = [
       createBenchmarkReport({ 'native Set': 20, BigSet: 60, 'new set': 1 }, 'native Set'),
       createBenchmarkReport({ 'native Set': 10, BigSet: 50, 'new set': 2 }, 'native Set'),
@@ -15,7 +15,8 @@ describe('renderBenchmarkComparison', () => {
 
 # Benchmark results
 
-Times are the mean per iteration and its relative margin of error, of the fastest of alternating runs per side.
+Times are the mean per iteration and its relative margin of error, of the fastest of alternating runs per side,
+and the mean of the slowest run. A slowest run far above the fastest shows a slow mode that only some runs hit.
 
 - Ratio: the time of this pull request divided by that of the base. Below 1 means this pull request is faster.
 - Ratio relative to native: the same, after dividing each time by that of the native counterpart
@@ -24,9 +25,9 @@ Times are the mean per iteration and its relative margin of error, of the fastes
 
 | Benchmark | Current: head | Base: base | Ratio | Ratio relative to native |
 | - | - | - | - | - |
-| \`1k keys > set > native Set\` | \`10.0\` ms ±1.0% | \`5.0\` ms ±1.0% | \`2.00\` |  |
-| \`1k keys > set > BigSet\` | \`50.0\` ms ±1.0% | \`10.0\` ms ±1.0% | \`5.00\` | \`2.00\` |
-| \`1k keys > set > new set\` | \`1.0\` ms ±1.0% | missing |  |  |
+| \`1k keys > set > native Set\` | \`10.0\` ms ±1.0%, slowest \`20.0\` ms | \`5.0\` ms ±1.0% | \`2.00\` |  |
+| \`1k keys > set > BigSet\` | \`50.0\` ms ±1.0%, slowest \`60.0\` ms | \`10.0\` ms ±1.0% | \`5.00\` | \`2.00\` |
+| \`1k keys > set > new set\` | \`1.0\` ms ±1.0%, slowest \`2.0\` ms | missing |  |  |
 | \`1k keys > set > removed set\` | missing | \`1.0\` ms ±1.0% |  |  |
 
 Measured by [this CI run](https://example.org/run). See [the history on main](https://comunica.github.io/big-collections/benchmarks/).

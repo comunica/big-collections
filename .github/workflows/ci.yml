@@ -70,8 +70,8 @@ jobs:
     name: Performance comparison
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # Four runs of the benchmarks take about 13 minutes.
-    timeout-minutes: 30
+    # Four runs of collections.bench.ts take about 13 minutes, and eight runs of iteration.bench.ts about 8.
+    timeout-minutes: 40
     concurrency:
       group: performance-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -101,14 +101,17 @@ jobs:
           yarn --cwd base install --frozen-lockfile --ignore-scripts
       # Runs both sides on the same runner, as runners differ in speed,
       # in a balanced order, so steady drift in its speed affects both sides alike.
+      # The faster iteration benchmarks run more often, as iteration can be slow in some processes only.
       - name: Run benchmarks
         run: |
           run=0
-          for side in base head head base; do
-            run=$((run + 1))
-            # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
-            yarn --cwd "$side" run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks/$side/$run.json" \
-              || [ "$side" = base ]
+          for benchmarks in collections iteration iteration; do
+            for side in base head head base; do
+              run=$((run + 1))
+              # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
+              yarn --cwd "$side" run bench "test/$benchmarks.bench.ts" --reporter=json \
+                --outputFile="$GITHUB_WORKSPACE/benchmarks/$side/$run.json" || [ "$side" = base ]
+            done
           done
       - name: Assemble the comparison comment
         # Posted by the performance-comment workflow.
@@ -136,7 +139,7 @@ jobs:
       - lint
       - test
     runs-on: ubuntu-latest
-    # Two runs of the benchmarks take about 7 minutes.
+    # Two runs of the benchmarks take about 9 minutes.
     timeout-minutes: 20
     # Runs one at a time, as each one pushes to the gh-pages branch.
     # A newer pending run replaces an older pending one, so commits pushed in quick succession can lack a data point.

@@ -68,7 +68,7 @@ describe('BigSet', () => {
      */
     class LiveSet extends Set<string> {
       public override keys(): SetIterator<string> {
-        return this.iterate(value => value);
+        return this.values();
       }
 
       public override values(): SetIterator<string> {

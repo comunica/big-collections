@@ -22,9 +22,9 @@ export function forceGarbageCollection(): void {
   globalThis.gc?.();
 }
 
-// Collections that stay alive, so their hidden classes do too: when those die in a forced collection,
+// Collections and iterators that stay alive, so their hidden classes do too: when those die in a forced collection,
 // V8 discards the optimized code that refers to them, and the next iteration would run unoptimized code.
-const collectionsInUse: unknown[] = [];
+const objectsInUse: unknown[] = [];
 
 /**
  * Use every collection type with one and several chunks, so code shared between the types sees several kinds of
@@ -62,7 +62,16 @@ function useAllCollectionTypes(): void {
       });
       expect(visitedCount).toBe(collection.size * 3);
     }
-    collectionsInUse.push(set, map, record);
+    // Started iterators also keep the iterators of their chunks alive.
+    const iterators = [ set, map, record ].flatMap(collection => [
+      collection.keys(),
+      collection.values(),
+      collection.entries(),
+    ]);
+    for (const iterator of iterators) {
+      iterator.next();
+    }
+    objectsInUse.push(set, map, record, ...iterators);
   }
 }
 

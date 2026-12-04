@@ -265,6 +265,8 @@ function describeIterationComparison(
     rounds,
     beforeEach: forceGarbageCollection,
     runOptions,
+    // Allows for runs that hit a slow mode.
+    timeout: 120_000,
   });
 }
 

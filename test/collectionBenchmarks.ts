@@ -128,7 +128,10 @@ function registerBenchmark(
   beforeEach: () => void,
   createBenchmark: () => () => void,
 ): BenchRegistration<string> {
-  let benchmark: (() => void) | undefined;
+  const throwOutsidePhase = (): never => {
+    throw new Error(`The benchmark ${name} ran outside a phase`);
+  };
+  let benchmark: () => void = throwOutsidePhase;
   return bench(name, {
     // Otherwise, tinybench calls the function once on registration to find out.
     async: false,
@@ -137,9 +140,9 @@ function registerBenchmark(
     },
     beforeEach,
     afterAll() {
-      benchmark = undefined;
+      benchmark = throwOutsidePhase;
     },
-  }, () => benchmark?.());
+  }, () => benchmark());
 }
 
 /**
@@ -162,7 +165,7 @@ export function describeComparisonWithNative(
   describe(description, () => {
     const benchmarkOptions = { keyCount, rounds };
     // Spreads the keys over four chunks, to measure the cost of several chunks.
-    const fourChunksOptions = { ...benchmarkOptions, maxChunkSize: keyCount / 4 };
+    const fourChunksOptions = { ...benchmarkOptions, maxChunkSize: Math.ceil(keyCount / 4) };
 
     it.for(comparisons)('$test', { timeout }, async(comparison, { bench, task }) => {
       const { nativeName, bigName, factories: [ benchNative, benchBig ] } = comparison;

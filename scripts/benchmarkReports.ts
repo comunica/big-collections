@@ -102,11 +102,12 @@ export function formatRelativeMarginOfError(latency: BenchmarkLatency): string {
 }
 
 /**
- * Read the reports of Vitest's JSON reporter in a directory.
+ * Read the reports of Vitest's JSON reporter in a directory, in the numeric order of their names.
  * @param directory The directory that holds one report per run.
  * @return The reports.
  */
 export function readBenchmarkReports(directory: string): IBenchmarkReport[] {
   return readdirSync(directory)
+    .sort((file, otherFile) => file.localeCompare(otherFile, undefined, { numeric: true }))
     .map(file => JSON.parse(readFileSync(join(directory, file), 'utf8')) as IBenchmarkReport);
 }

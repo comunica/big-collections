@@ -30,7 +30,7 @@ const collectionsInUse: unknown[] = [];
  * Use every collection type with one and several chunks, so code shared between the types sees several kinds of
  * chunks, as in programs that use several types, which V8 optimizes worse than code that sees one.
  */
-export function useAllCollectionTypes(): void {
+function useAllCollectionTypes(): void {
   const keys = createIris(1_000, 'warmup');
   // Spreads the keys over one and over four chunks, as the benchmarks do.
   for (const maxChunkSize of [ undefined, keys.length / 4 ]) {
@@ -66,6 +66,9 @@ export function useAllCollectionTypes(): void {
   }
 }
 
+// Runs on import, so every bench file measures after the same warmup.
+useAllCollectionTypes();
+
 /**
  * What a benchmark is created for.
  */
@@ -99,11 +102,9 @@ export type WorkloadFactories = Partial<Record<
 /**
  * How the benchmarks of a comparison run.
  */
-export interface IComparisonOptions {
-  // The number of keys in each collection.
-  keyCount: number;
-  // The number of rounds over all keys.
-  rounds: number;
+export interface IComparisonOptions extends Pick<IBenchmarkOptions, 'keyCount'> {
+  // The number of rounds over all keys, 1 by default.
+  rounds?: number;
   // Runs before each iteration of each benchmark, outside the measurement.
   beforeEach: () => void;
   // The number of samples and warmup iterations.
@@ -121,14 +122,16 @@ export interface IComparisonOptions {
  * @param createBenchmark Creates the measured function.
  * @return The registered benchmark.
  */
-function registerBenchmark<Name extends string>(
+function registerBenchmark(
   bench: Bench,
-  name: Name,
+  name: string,
   beforeEach: () => void,
   createBenchmark: () => () => void,
-): BenchRegistration<Name> {
+): BenchRegistration<string> {
   let benchmark: (() => void) | undefined;
   return bench(name, {
+    // Otherwise, tinybench calls the function once on registration to find out.
+    async: false,
     beforeAll() {
       benchmark = createBenchmark();
     },
@@ -151,7 +154,7 @@ export function describeComparisonWithNative(
   factoriesByType: WorkloadFactories,
   options: IComparisonOptions,
 ): void {
-  const { keyCount, rounds, beforeEach, runOptions, timeout } = options;
+  const { keyCount, rounds = 1, beforeEach, runOptions, timeout } = options;
   const comparisons = collectionTypes.flatMap(({ test, nativeName, bigName }) => {
     const factories = factoriesByType[test];
     return factories ? [{ test, nativeName, bigName, factories }] : [];

@@ -3,13 +3,8 @@ import { expect } from 'vitest';
 import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
 import { BigSet } from '../lib/BigSet.js';
-import type { IBenchmarkOptions, WorkloadFactories } from './collectionBenchmarks.js';
-import {
-  createIris,
-  describeComparisonWithNative,
-  forceGarbageCollection,
-  useAllCollectionTypes,
-} from './collectionBenchmarks.js';
+import type { IBenchmarkOptions, IComparisonOptions, WorkloadFactories } from './collectionBenchmarks.js';
+import { createIris, describeComparisonWithNative, forceGarbageCollection } from './collectionBenchmarks.js';
 
 // Each lookup benchmark inserts all keys, then looks up all keys and as many absent keys, possibly for several rounds,
 // asserting the number of keys found so the lookups cannot be optimized away.
@@ -253,35 +248,28 @@ function benchBigRecordDeletions({ maxChunkSize }: IBenchmarkOptions): () => voi
   };
 }
 
-useAllCollectionTypes();
+const lookupFactories: WorkloadFactories = {
+  set: [ benchNativeSet, benchBigSet ],
+  map: [ benchNativeMap, benchBigMap ],
+  record: [ benchPlainObject, benchBigRecord ],
+};
 
-const workloads = {
-  lookups: {
-    set: [ benchNativeSet, benchBigSet ],
-    map: [ benchNativeMap, benchBigMap ],
-    record: [ benchPlainObject, benchBigRecord ],
-  },
-  deletions: {
-    set: [ benchNativeSetDeletions, benchBigSetDeletions ],
-    map: [ benchNativeMapDeletions, benchBigMapDeletions ],
-    record: [ benchPlainObjectDeletions, benchBigRecordDeletions ],
-  },
-} satisfies Record<string, WorkloadFactories>;
+const deletionFactories: WorkloadFactories = {
+  set: [ benchNativeSetDeletions, benchBigSetDeletions ],
+  map: [ benchNativeMapDeletions, benchBigMapDeletions ],
+  record: [ benchPlainObjectDeletions, benchBigRecordDeletions ],
+};
 
 /**
  * Optional settings of a comparison.
  */
-interface IComparisonWithFreshKeysOptions {
-  // The number of rounds that look up all keys and as many absent keys.
-  rounds?: number;
-  // Whether the benchmarks look up the keys, or iterate over them and delete them.
-  workload?: keyof typeof workloads;
+interface IComparisonWithFreshKeysOptions extends Pick<IComparisonOptions, 'rounds' | 'timeout'> {
+  // The benchmarks that look up the keys, by default, or that iterate over them and delete them.
+  factoriesByType?: WorkloadFactories;
   // Whether to force a garbage collection before each iteration. Native Sets and Maps are built into V8, and the
   // collections of useAllCollectionTypes stay alive, but plain objects lose their optimized code in one, which costs
   // a few milliseconds per iteration. So only suites whose iterations are long and leave much garbage should enable it.
   collectGarbage?: boolean;
-  // The timeout of each comparison in milliseconds.
-  timeout?: number;
 }
 
 /**
@@ -297,13 +285,12 @@ function describeComparisonWithFreshKeys(
   runOptions: BenchRunOptions,
   options: IComparisonWithFreshKeysOptions = {},
 ): void {
-  const { rounds = 1, workload = 'lookups', collectGarbage = true, timeout } = options;
-  describeComparisonWithNative(description, workloads[workload], {
+  const { factoriesByType = lookupFactories, collectGarbage = true, ...comparisonOptions } = options;
+  describeComparisonWithNative(description, factoriesByType, {
+    ...comparisonOptions,
     keyCount,
-    rounds,
     beforeEach: createKeys(keyCount, collectGarbage),
     runOptions,
-    timeout,
   });
 }
 
@@ -330,5 +317,5 @@ describeComparisonWithFreshKeys(
   '100k keys, iterated and deleted',
   100_000,
   { iterations: 16, time: 0, warmupIterations: 4, warmupTime: 0 },
-  { workload: 'deletions' },
+  { factoriesByType: deletionFactories },
 );

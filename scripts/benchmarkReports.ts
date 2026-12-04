@@ -73,6 +73,15 @@ export function getFastest(runs: IBenchmarkRuns): BenchmarkLatency {
 }
 
 /**
+ * Get the latency of the slowest run, which shows whether some runs hit a slow mode that the fastest did not.
+ * @param runs The runs of a benchmark.
+ * @return The latency with the highest mean.
+ */
+export function getSlowest(runs: IBenchmarkRuns): BenchmarkLatency {
+  return runs.latencies.reduce((slowest, latency) => latency.mean > slowest.mean ? latency : slowest);
+}
+
+/**
  * Average the means relative to the native benchmark over the runs.
  * @param runs The runs of a benchmark.
  * @return The average, if its test has a native benchmark.

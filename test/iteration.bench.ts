@@ -5,24 +5,33 @@ import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
 import { BigSet } from '../lib/BigSet.js';
 import type { IBenchmarkOptions, WorkloadFactories } from './collectionBenchmarks.js';
-import {
-  forceGarbageCollection,
-  createIris,
-  describeComparisonWithNative,
-  useAllCollectionTypes,
-} from './collectionBenchmarks.js';
+import { createIris, describeComparisonWithNative, forceGarbageCollection } from './collectionBenchmarks.js';
 
 // Each benchmark factory builds its collection, so each iteration only iterates over it, for one or more rounds,
 // asserting the number of entries visited so the iteration cannot be optimized away.
 // This file runs in its own process, so CI can run it more often than the slower collections.bench.ts.
 
+/**
+ * Create the values of a set.
+ * @param keyCount The number of values.
+ * @return The values.
+ */
+function createValues(keyCount: number): string[] {
+  return createIris(keyCount, 'resource');
+}
+
+/**
+ * Create the entries of a map or record, each key paired with its index.
+ * @param keyCount The number of entries.
+ * @return The entries.
+ */
 function createEntries(keyCount: number): [ string, number ][] {
-  return createIris(keyCount, 'resource').map((key, index) => [ key, index ]);
+  return createValues(keyCount).map((key, index) => [ key, index ]);
 }
 
 // Each collection type has its own loops, as a loop shared between types would skew the comparison.
 function benchNativeSetValues({ keyCount, rounds }: IBenchmarkOptions): () => void {
-  const set = new Set(createIris(keyCount, 'resource'));
+  const set = new Set(createValues(keyCount));
   return () => {
     let visited = 0;
     for (let round = 0; round < rounds; round++) {
@@ -35,7 +44,7 @@ function benchNativeSetValues({ keyCount, rounds }: IBenchmarkOptions): () => vo
 }
 
 function benchBigSetValues({ keyCount, rounds, maxChunkSize }: IBenchmarkOptions): () => void {
-  const set = new BigSet(createIris(keyCount, 'resource'), maxChunkSize);
+  const set = new BigSet(createValues(keyCount), maxChunkSize);
   return () => {
     let visited = 0;
     for (let round = 0; round < rounds; round++) {
@@ -100,7 +109,7 @@ function benchBigRecordValues({ keyCount, rounds, maxChunkSize }: IBenchmarkOpti
 }
 
 function benchNativeSetEntries({ keyCount, rounds }: IBenchmarkOptions): () => void {
-  const set = new Set(createIris(keyCount, 'resource'));
+  const set = new Set(createValues(keyCount));
   return () => {
     let visited = 0;
     for (let round = 0; round < rounds; round++) {
@@ -113,7 +122,7 @@ function benchNativeSetEntries({ keyCount, rounds }: IBenchmarkOptions): () => v
 }
 
 function benchBigSetEntries({ keyCount, rounds, maxChunkSize }: IBenchmarkOptions): () => void {
-  const set = new BigSet(createIris(keyCount, 'resource'), maxChunkSize);
+  const set = new BigSet(createValues(keyCount), maxChunkSize);
   return () => {
     let visited = 0;
     for (let round = 0; round < rounds; round++) {
@@ -178,7 +187,7 @@ function benchBigRecordEntries({ keyCount, rounds, maxChunkSize }: IBenchmarkOpt
 }
 
 function benchNativeSetForEach({ keyCount, rounds }: IBenchmarkOptions): () => void {
-  const set = new Set(createIris(keyCount, 'resource'));
+  const set = new Set(createValues(keyCount));
   return () => {
     let visited = 0;
     for (let round = 0; round < rounds; round++) {
@@ -191,7 +200,7 @@ function benchNativeSetForEach({ keyCount, rounds }: IBenchmarkOptions): () => v
 }
 
 function benchBigSetForEach({ keyCount, rounds, maxChunkSize }: IBenchmarkOptions): () => void {
-  const set = new BigSet(createIris(keyCount, 'resource'), maxChunkSize);
+  const set = new BigSet(createValues(keyCount), maxChunkSize);
   return () => {
     let visited = 0;
     for (let round = 0; round < rounds; round++) {
@@ -229,8 +238,6 @@ function benchBigMapForEach({ keyCount, rounds, maxChunkSize }: IBenchmarkOption
   };
 }
 
-useAllCollectionTypes();
-
 const valuesFactories: WorkloadFactories = {
   set: [ benchNativeSetValues, benchBigSetValues ],
   map: [ benchNativeMapValues, benchBigMapValues ],
@@ -251,7 +258,7 @@ function describeIterationComparison(
   description: string,
   factoriesByType: WorkloadFactories,
   keyCount: number,
-  rounds = 1,
+  rounds?: number,
 ): void {
   describeComparisonWithNative(description, factoriesByType, {
     keyCount,

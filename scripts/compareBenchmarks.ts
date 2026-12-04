@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
-import type { IBenchmarkReport, IBenchmarkRuns } from './benchmarkReports.ts';
+import type { BenchmarkLatency, IBenchmarkReport, IBenchmarkRuns } from './benchmarkReports.ts';
 import {
   formatRelativeMarginOfError,
   getAverageMeanRelativeToNative,
   getFastest,
   getRunsByName,
+  getSlowest,
   readBenchmarkReports,
 } from './benchmarkReports.ts';
 
@@ -24,17 +25,16 @@ function formatRow(cells: string[]): string {
   return `| ${cells.join(' | ')} |`;
 }
 
-function formatRuns(runs: IBenchmarkRuns | undefined): string {
-  if (!runs) {
-    return 'missing';
-  }
-  const fastest = getFastest(runs);
-  const time = `\`${fastest.mean.toFixed(1)}\` ms ${formatRelativeMarginOfError(fastest)}`;
-  if (runs.latencies.length === 1) {
-    return time;
-  }
-  const slowestMean = Math.max(...runs.latencies.map(latency => latency.mean));
-  return `${time}, slowest \`${slowestMean.toFixed(1)}\` ms`;
+function formatMilliseconds(milliseconds: number): string {
+  return `\`${milliseconds.toFixed(1)}\` ms`;
+}
+
+function formatLatency(latency: BenchmarkLatency | undefined): string {
+  return latency ? `${formatMilliseconds(latency.mean)} ${formatRelativeMarginOfError(latency)}` : 'missing';
+}
+
+function formatSlowest(runs: IBenchmarkRuns | undefined): string {
+  return runs && runs.latencies.length > 1 ? `, slowest ${formatMilliseconds(getSlowest(runs).mean)}` : '';
 }
 
 function formatRatio(head: number | undefined, base: number | undefined): string {
@@ -65,11 +65,13 @@ export function renderBenchmarkComparison(
   const rows = [ ...new Set([ ...headRuns.keys(), ...baseRuns.keys() ]) ].map((name) => {
     const head = headRuns.get(name);
     const base = baseRuns.get(name);
+    const headFastest = head && getFastest(head);
+    const baseFastest = base && getFastest(base);
     return formatRow([
       `\`${name}\``,
-      formatRuns(head),
-      formatRuns(base),
-      formatRatio(head && getFastest(head).mean, base && getFastest(base).mean),
+      `${formatLatency(headFastest)}${formatSlowest(head)}`,
+      `${formatLatency(baseFastest)}${formatSlowest(base)}`,
+      formatRatio(headFastest?.mean, baseFastest?.mean),
       formatRatio(head && getAverageMeanRelativeToNative(head), base && getAverageMeanRelativeToNative(base)),
     ]);
   });

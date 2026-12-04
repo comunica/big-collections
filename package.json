@@ -48,14 +48,15 @@
   "scripts": {
     "test": "vitest run",
     "test-watch": "vitest",
-    "bench": "vitest bench --run --reporter=verbose --execArgv=--expose-gc",
+    "bench": "vitest bench --run --reporter=verbose --execArgv=--expose-gc --no-file-parallelism",
     "lint": "ESLINT_USE_FLAT_CONFIG=true eslint .",
     "build": "npm run build:esm && npm run build:cjs",
     "build:esm": "tsc",
     "build:cjs": "tsc -p tsconfig.cjs.json",
     "validate": "npm ls",
     "prepare": "npm run build",
-    "version": "manual-git-changelog onversion"
+    "version": "manual-git-changelog onversion",
+    "publish-release": "yarn version && git push --follow-tags && npm stage publish"
   },
   "pre-commit": [
     "build",

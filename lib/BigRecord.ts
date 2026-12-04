@@ -1,5 +1,5 @@
 import { ChunkedMap } from './ChunkedMap.js';
-import { RecordChunk } from './RecordChunk.ts';
+import { RecordChunk } from './RecordChunk.js';
 
 /**
  * The number of keys after which a next object is started, as V8 slows down inserting beyond about 2^23 keys.

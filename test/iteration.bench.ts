@@ -9,7 +9,7 @@ import { createIris, describeComparisonWithNative, forceGarbageCollection } from
 
 // Each benchmark factory builds its collection, so each iteration only iterates over it, for one or more rounds,
 // asserting the number of entries visited so the iteration cannot be optimized away.
-// This file runs in its own process, so CI can run it more often than the slower collections.bench.ts.
+// This file runs in its own process, so its results do not depend on the benchmarks of collections.bench.ts.
 
 /**
  * Create the values of a set.
@@ -265,7 +265,6 @@ function describeIterationComparison(
     rounds,
     beforeEach: forceGarbageCollection,
     runOptions,
-    // Allows for runs that hit a slow mode.
     timeout: 120_000,
   });
 }

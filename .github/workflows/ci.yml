@@ -70,8 +70,8 @@ jobs:
     name: Performance comparison
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # Four runs of all benchmarks take about 17 minutes, and four more of the iteration ones about 4.
-    timeout-minutes: 40
+    # Four runs of the benchmarks take about 17 minutes.
+    timeout-minutes: 30
     concurrency:
       group: performance-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -101,17 +101,14 @@ jobs:
           yarn --cwd base install --frozen-lockfile --ignore-scripts
       # Runs both sides on the same runner, as runners differ in speed,
       # in a balanced order, so steady drift in its speed affects both sides alike.
-      # The faster iteration benchmarks run twice as often, as iteration can be slow in some processes only.
       - name: Run benchmarks
         run: |
           run=0
-          for files in test/ test/iteration.bench.ts; do
-            for side in base head head base; do
-              run=$((run + 1))
-              # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
-              yarn --cwd "$side" run bench "$files" --reporter=json \
-                --outputFile="$GITHUB_WORKSPACE/benchmarks/$side/$run.json" || [ "$side" = base ]
-            done
+          for side in base head head base; do
+            run=$((run + 1))
+            # Benchmarks that fail on the base are shown as missing, so they do not fail pull requests that fix them.
+            yarn --cwd "$side" run bench --reporter=json --outputFile="$GITHUB_WORKSPACE/benchmarks/$side/$run.json" \
+              || [ "$side" = base ]
           done
       - name: Assemble the comparison comment
         # Posted by the performance-comment workflow.
@@ -139,7 +136,7 @@ jobs:
       - lint
       - test
     runs-on: ubuntu-latest
-    # Two runs of all benchmarks take about 9 minutes, and two more of the iteration ones about 2.
+    # Two runs of the benchmarks take about 9 minutes.
     timeout-minutes: 20
     # Runs one at a time, as each one pushes to the gh-pages branch.
     # A newer pending run replaces an older pending one, so commits pushed in quick succession can lack a data point.
@@ -158,13 +155,10 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile --ignore-scripts
       # Writes outside the checkout, as storing the history switches it to the gh-pages branch.
-      # Runs the iteration benchmarks twice as often, as in the performance comparison.
       - name: Run benchmarks
         run: |
-          run=0
-          for files in test/ test/ test/iteration.bench.ts test/iteration.bench.ts; do
-            run=$((run + 1))
-            yarn run bench "$files" --reporter=json --outputFile="$RUNNER_TEMP/benchmarks/$run.json"
+          for run in 1 2; do
+            yarn run bench --reporter=json --outputFile="$RUNNER_TEMP/benchmarks/$run.json"
           done
           node scripts/trackBenchmarks.ts "$RUNNER_TEMP/benchmarks" > "$RUNNER_TEMP/benchmark-history.json"
       - name: Store the benchmark history

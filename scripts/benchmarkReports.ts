@@ -73,15 +73,6 @@ export function getFastest(runs: IBenchmarkRuns): BenchmarkLatency {
 }
 
 /**
- * Get the latency of the slowest run, which shows whether some runs hit a slow mode that the fastest did not.
- * @param runs The runs of a benchmark.
- * @return The latency with the highest mean.
- */
-export function getSlowest(runs: IBenchmarkRuns): BenchmarkLatency {
-  return runs.latencies.reduce((slowest, latency) => latency.mean > slowest.mean ? latency : slowest);
-}
-
-/**
  * Average the means relative to the native benchmark over the runs.
  * @param runs The runs of a benchmark.
  * @return The average, if its test has a native benchmark.
@@ -102,12 +93,11 @@ export function formatRelativeMarginOfError(latency: BenchmarkLatency): string {
 }
 
 /**
- * Read the reports of Vitest's JSON reporter in a directory, in the numeric order of their names.
+ * Read the reports of Vitest's JSON reporter in a directory.
  * @param directory The directory that holds one report per run.
  * @return The reports.
  */
 export function readBenchmarkReports(directory: string): IBenchmarkReport[] {
   return readdirSync(directory)
-    .sort((file, otherFile) => file.localeCompare(otherFile, undefined, { numeric: true }))
     .map(file => JSON.parse(readFileSync(join(directory, file), 'utf8')) as IBenchmarkReport);
 }

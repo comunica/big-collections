@@ -97,7 +97,7 @@ describe('BigSet', () => {
           },
           [Symbol.iterator]: () => iterator,
         };
-        return <SetIterator<TItem>> <unknown> iterator;
+        return <SetIterator<TItem>> iterator;
       }
     }
 

@@ -90,12 +90,13 @@ abstract class RecordChunkIterator<TValue, TItem> implements IterableIterator<TI
    */
   protected nextKey(): string | undefined {
     // A cleared chunk holds a new object, while this iteration keeps the cleared one.
-    if (this.record === this.chunk.record) {
-      while (this.index < this.keys.length) {
-        const key = this.keys[this.index++];
-        if (key in this.record) {
-          return key;
-        }
+    if (this.record !== this.chunk.record) {
+      return undefined;
+    }
+    while (this.index < this.keys.length) {
+      const key = this.keys[this.index++];
+      if (key in this.record) {
+        return key;
       }
     }
     return undefined;

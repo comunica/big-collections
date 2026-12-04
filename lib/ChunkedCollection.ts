@@ -80,7 +80,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
   public keys(): Generator<TKey, undefined, unknown> {
-    return new KeyIterator<TKey>(this.iterateChunks());
+    return new KeyIterator(this.iterateChunks());
   }
 
   /**
@@ -88,7 +88,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
   public values(): Generator<TValue, undefined, unknown> {
-    return new ValueIterator<TKey, TValue>(this.iterateChunks());
+    return new ValueIterator(this.iterateChunks());
   }
 
   /**
@@ -96,7 +96,7 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
    * @return An iterator that visits entries that are added while iterating, and not those that are deleted.
    */
   public entries(): Generator<[TKey, TValue], undefined, unknown> {
-    return new EntryIterator<TKey, TValue>(this.iterateChunks());
+    return new EntryIterator(this.iterateChunks());
   }
 
   /**
@@ -306,13 +306,15 @@ export abstract class ChunkedCollection<TKey, TValue, TChunk extends IChunk<TKey
 abstract class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TItem, undefined, unknown> {
   // The iterator over the items of the current chunk, while the iteration is within it.
   protected chunkItems: Iterator<TItem> | undefined;
-  // Inherited from the prototype of native iterators.
-  declare public [Symbol.iterator]: () => this;
 
   /**
    * @param chunks The iteration over the chunks, which pins the current one from the first call of next.
    */
   public constructor(private readonly chunks: Generator<TChunk, void, undefined>) {}
+
+  public [Symbol.iterator](): this {
+    return this;
+  }
 
   /**
    * Produce the next item. Each subclass implements it, so V8 optimizes it for the chunk iterators of one kind of item.
@@ -376,7 +378,7 @@ abstract class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TIt
   protected fail(error: unknown): never {
     // Closes the iteration over the chunks only, as a chunk iterator that threw is done.
     this.chunkItems = undefined;
-    return this.throw(error);
+    this.throw(error);
   }
 
   /**
@@ -446,11 +448,11 @@ class EntryIterator<TKey, TValue> extends ChunkedCollectionIterator<IChunk<TKey,
   }
 }
 
-const noChunks = (function* (): Generator<never, void, undefined> {})();
-keepHiddenClassesAlive(new KeyIterator(noChunks), new ValueIterator(noChunks), new EntryIterator(noChunks));
-
 // Gives the iterators the methods of native ones, such as map and take, where the platform has them.
 Object.setPrototypeOf(
   ChunkedCollectionIterator.prototype,
   <object> Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]())),
 );
+
+const noChunks = (function* (): Generator<never, void, undefined> {})();
+keepHiddenClassesAlive(new KeyIterator(noChunks), new ValueIterator(noChunks), new EntryIterator(noChunks));

@@ -173,10 +173,9 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       disposed.next();
       disposed[Symbol.dispose]();
       insert('j');
-      expect([ ended, closed, unstarted, thrown, disposed ].map(iterator => iterator.next())).toEqual(Array.from(
-        { length: 5 },
-        () => ({ value: undefined, done: true }),
-      ));
+      for (const iterator of [ ended, closed, unstarted, thrown, disposed ]) {
+        expect(iterator.next()).toEqual({ value: undefined, done: true });
+      }
       // The closed iterations released their chunks, which merge again.
       change('-bcdefghi');
       expect(writeChunks()).toBe('aj');

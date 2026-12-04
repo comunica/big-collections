@@ -70,7 +70,7 @@ jobs:
     name: Performance comparison
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # Four runs of the benchmarks take about 13 minutes.
+    # Four runs of the benchmarks take about 17 minutes.
     timeout-minutes: 30
     concurrency:
       group: performance-${{ github.event.pull_request.number }}
@@ -136,7 +136,7 @@ jobs:
       - lint
       - test
     runs-on: ubuntu-latest
-    # Two runs of the benchmarks take about 7 minutes.
+    # Two runs of the benchmarks take about 9 minutes.
     timeout-minutes: 20
     # Runs one at a time, as each one pushes to the gh-pages branch.
     # A newer pending run replaces an older pending one, so commits pushed in quick succession can lack a data point.

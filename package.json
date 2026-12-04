@@ -48,7 +48,7 @@
   "scripts": {
     "test": "vitest run",
     "test-watch": "vitest",
-    "bench": "vitest bench --run --reporter=verbose --execArgv=--expose-gc",
+    "bench": "vitest bench --run --reporter=verbose --execArgv=--expose-gc --no-file-parallelism",
     "lint": "ESLINT_USE_FLAT_CONFIG=true eslint .",
     "build": "npm run build:esm && npm run build:cjs",
     "build:esm": "tsc",

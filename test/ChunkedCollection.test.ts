@@ -182,6 +182,15 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect(writeChunks()).toBe('aj');
     });
 
+    it('returns the value given to return, as a generator does', () => {
+      function* delegate(): Generator<string, unknown, unknown> {
+        return yield* collection.keys();
+      }
+      const generator = delegate();
+      generator.next();
+      expect(generator.return(42)).toEqual({ value: 42, done: true });
+    });
+
     it('inherits the methods of native iterators', () => {
       const nativeIteratorPrototype = <object> Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
       for (const iterator of [ collection.keys(), collection.values(), collection.entries() ]) {

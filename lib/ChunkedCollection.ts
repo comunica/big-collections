@@ -1,4 +1,5 @@
 import { followSuccessors, isPinned, movePins, pin, unpin } from './chunkPins.js';
+import { keepHiddenClassesAlive } from './keepHiddenClassesAlive.js';
 
 /**
  * The maximum number of entries of a native Map or Set in V8.
@@ -321,9 +322,10 @@ abstract class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TIt
 
   /**
    * End the iteration, which releases its chunk.
+   * @param value The value to return, as a generator does.
    * @return A result that is done.
    */
-  public return(): IteratorReturnResult<undefined> {
+  public return(value?: undefined): IteratorReturnResult<undefined> {
     const chunkItems = this.chunkItems;
     this.chunkItems = undefined;
     try {
@@ -331,7 +333,7 @@ abstract class ChunkedCollectionIterator<TChunk, TItem> implements Generator<TIt
     } finally {
       this.chunks.return();
     }
-    return { value: undefined, done: true };
+    return { value, done: true };
   }
 
   /**
@@ -443,6 +445,9 @@ class EntryIterator<TKey, TValue> extends ChunkedCollectionIterator<IChunk<TKey,
     return chunk.entries()[Symbol.iterator]();
   }
 }
+
+const noChunks = (function* (): Generator<never, void, undefined> {})();
+keepHiddenClassesAlive(new KeyIterator(noChunks), new ValueIterator(noChunks), new EntryIterator(noChunks));
 
 // Gives the iterators the methods of native ones, such as map and take, where the platform has them.
 Object.setPrototypeOf(

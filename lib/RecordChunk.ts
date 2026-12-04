@@ -1,4 +1,5 @@
-import type { IMapChunk } from './ChunkedMap.ts';
+import type { IMapChunk } from './ChunkedMap.js';
+import { keepHiddenClassesAlive } from './keepHiddenClassesAlive.js';
 
 /**
  * A chunk that stores its entries as properties of an object, which is faster than a native Map for string keys.
@@ -130,3 +131,10 @@ class RecordChunkEntryIterator<TValue> extends RecordChunkIterator<TValue, [stri
     return key === undefined ? { value: undefined, done: true } : { value: [ key, this.record[key] ], done: false };
   }
 }
+
+const emptyChunk = new RecordChunk<never>();
+keepHiddenClassesAlive(
+  new RecordChunkKeyIterator(emptyChunk),
+  new RecordChunkValueIterator(emptyChunk),
+  new RecordChunkEntryIterator(emptyChunk),
+);

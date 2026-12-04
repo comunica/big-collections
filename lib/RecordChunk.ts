@@ -41,15 +41,15 @@ export class RecordChunk<TValue> implements IMapChunk<string, TValue> {
    * Iterate over the keys as a plain object does: array indexes first, and without the keys that are added meanwhile.
    * @return An iterator that skips keys that are deleted before they are reached, and ends when this chunk is cleared.
    */
-  public keys(): IterableIterator<string, undefined> {
+  public keys(): IterableIterator<string> {
     return new RecordChunkKeyIterator(this);
   }
 
-  public values(): IterableIterator<TValue, undefined> {
+  public values(): IterableIterator<TValue> {
     return new RecordChunkValueIterator(this);
   }
 
-  public entries(): IterableIterator<[string, TValue], undefined> {
+  public entries(): IterableIterator<[string, TValue]> {
     return new RecordChunkEntryIterator(this);
   }
 
@@ -63,7 +63,7 @@ export class RecordChunk<TValue> implements IMapChunk<string, TValue> {
 /**
  * Iterates over the items of a record chunk in the order of a for-in loop, by hand, as generators iterate slower.
  */
-abstract class RecordChunkIterator<TValue, TItem> implements IterableIterator<TItem, undefined> {
+abstract class RecordChunkIterator<TValue, TItem> implements IterableIterator<TItem> {
   // The object that holds the entries, and its keys when the iteration started, as a for-in loop lists them.
   protected readonly record: Record<string, TValue>;
   private readonly keys: string[];

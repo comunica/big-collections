@@ -10,7 +10,10 @@
     "url": "https://opencollective.com/comunica-association"
   },
   "homepage": "https://github.com/comunica/big-collections#readme",
-  "repository": "git@github.com:comunica/big-collections.git",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/comunica/big-collections.git"
+  },
   "bugs": {
     "url": "https://github.com/comunica/big-collections/issues"
   },

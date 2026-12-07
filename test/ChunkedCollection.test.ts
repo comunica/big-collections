@@ -158,6 +158,45 @@ describe.each(<{ name: string; createCollection: CollectionFactory }[]> [
       expect(writeChunks()).toBe('e|l');
     });
 
+    it('stays done once it ended or was closed, as native iterators do', () => {
+      const ended = collection.keys();
+      expect([ ...ended ].join('')).toBe('abcdefghi');
+      const closed = collection.keys();
+      expect(closed.next().value).toBe('a');
+      expect(closed.return(undefined)).toEqual({ value: undefined, done: true });
+      const unstarted = collection.keys();
+      unstarted.return(undefined);
+      const thrown = collection.keys();
+      thrown.next();
+      expect(() => thrown.throw(new Error('stop'))).toThrow('stop');
+      const disposed = collection.keys();
+      disposed.next();
+      disposed[Symbol.dispose]();
+      insert('j');
+      for (const iterator of [ ended, closed, unstarted, thrown, disposed ]) {
+        expect(iterator.next()).toEqual({ value: undefined, done: true });
+      }
+      // The closed iterations released their chunks, which merge again.
+      change('-bcdefghi');
+      expect(writeChunks()).toBe('aj');
+    });
+
+    it('returns the value given to return, as a generator does', () => {
+      function* delegate(): Generator<string, unknown, unknown> {
+        return yield* collection.keys();
+      }
+      const generator = delegate();
+      generator.next();
+      expect(generator.return(42)).toEqual({ value: 42, done: true });
+    });
+
+    it('inherits the methods of native iterators', () => {
+      const nativeIteratorPrototype = <object> Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+      for (const iterator of [ collection.keys(), collection.values(), collection.entries() ]) {
+        expect(Object.prototype.isPrototypeOf.call(nativeIteratorPrototype, iterator)).toBe(true);
+      }
+    });
+
     it('continues after very many chunks were removed while it was paused', () => {
       const iterator = collection.keys();
       expect(iterator.next().value).toBe('a');

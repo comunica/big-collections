@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BigMap } from '../lib/BigMap.js';
 import { BigRecord } from '../lib/BigRecord.js';
 import { BigSet } from '../lib/BigSet.js';
+import { keepHiddenClassesAlive } from '../lib/keepHiddenClassesAlive.js';
 
 /**
  * Create IRIs to use as keys.
@@ -21,10 +22,6 @@ export function createIris(count: number, path: string): string[] {
 export function forceGarbageCollection(): void {
   globalThis.gc?.();
 }
-
-// Collections that stay alive, so their hidden classes do too: when those die in a forced collection,
-// V8 discards the optimized code that refers to them, and the next iteration would run unoptimized code.
-const collectionsInUse: unknown[] = [];
 
 /**
  * Use every collection type with one and several chunks, so code shared between the types sees several kinds of
@@ -62,7 +59,7 @@ function useAllCollectionTypes(): void {
       });
       expect(visitedCount).toBe(collection.size * 3);
     }
-    collectionsInUse.push(set, map, record);
+    keepHiddenClassesAlive(set, map, record);
   }
 }
 

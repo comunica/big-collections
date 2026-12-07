@@ -1,12 +1,14 @@
-import type { IMapChunk } from './ChunkedMap.ts';
+import type { IMapChunk } from './ChunkedMap.js';
+import { keepHiddenClassesAlive } from './keepHiddenClassesAlive.js';
+import { RecordChunkEntryIterator, RecordChunkKeyIterator, RecordChunkValueIterator } from './RecordChunkIterator.js';
 
 /**
  * A chunk that stores its entries as properties of an object, which is faster than a native Map for string keys.
  */
 export class RecordChunk<TValue> implements IMapChunk<string, TValue> {
   public size = 0;
-  // Without a prototype, keys such as 'constructor' are absent until set.
-  private record = <Record<string, TValue>> Object.create(null);
+  // Without a prototype, keys such as 'constructor' are absent until set. Read by the iterators of this chunk.
+  public record = <Record<string, TValue>> Object.create(null);
 
   public has(key: string): boolean {
     return key in this.record;
@@ -41,27 +43,16 @@ export class RecordChunk<TValue> implements IMapChunk<string, TValue> {
    * Iterate over the keys as a plain object does: array indexes first, and without the keys that are added meanwhile.
    * @return An iterator that skips keys that are deleted before they are reached, and ends when this chunk is cleared.
    */
-  public* keys(): Generator<string, void, undefined> {
-    const { record } = this;
-    for (const key in record) {
-      // The loop does not notice that this chunk is cleared, as it keeps the cleared object.
-      if (record !== this.record) {
-        return;
-      }
-      yield key;
-    }
+  public keys(): IterableIterator<string> {
+    return new RecordChunkKeyIterator(this);
   }
 
-  public* values(): Generator<TValue, void, undefined> {
-    for (const key of this.keys()) {
-      yield this.record[key];
-    }
+  public values(): IterableIterator<TValue> {
+    return new RecordChunkValueIterator(this);
   }
 
-  public* entries(): Generator<[string, TValue], void, undefined> {
-    for (const key of this.keys()) {
-      yield [ key, this.record[key] ];
-    }
+  public entries(): IterableIterator<[string, TValue]> {
+    return new RecordChunkEntryIterator(this);
   }
 
   public forEach(callback: (value: TValue, key: string) => void): void {
@@ -70,3 +61,10 @@ export class RecordChunk<TValue> implements IMapChunk<string, TValue> {
     }
   }
 }
+
+const emptyChunk = new RecordChunk<never>();
+keepHiddenClassesAlive(
+  new RecordChunkKeyIterator(emptyChunk),
+  new RecordChunkValueIterator(emptyChunk),
+  new RecordChunkEntryIterator(emptyChunk),
+);

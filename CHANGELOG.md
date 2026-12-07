@@ -1,8 +1,8 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-<a name="v1.0.2-alpha.1"></a>
-## [v1.0.2-alpha.1](https://github.com/comunica/big-collections/compare/v1.0.2-alpha.0...v1.0.2-alpha.1) - 2026-12-07
+<a name="v1.1.0"></a>
+## [v1.1.0](https://github.com/comunica/big-collections/compare/v1.0.2-alpha.1...v1.1.0) - 2026-12-07
 
 * [Iterate with a hand-written iterator and keep pins in shared weak maps (#12)](https://github.com/comunica/big-collections/commit/0f85a06ff17210373808f697769b4d036dbd4426)
 
